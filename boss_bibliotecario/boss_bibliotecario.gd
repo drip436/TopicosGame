@@ -369,8 +369,9 @@ func _atk_grab(id: int) -> void:
 		if _x(id) or not _valid_target(): break
 		target.global_position = global_position - global_basis.z * 1.3
 		_pose("scratch_l" if i % 2 == 0 else "scratch_r", 0.08)
+		var impact := target.global_position + Vector3(0, 1.2, 0)
 		_hit(3.0, global_position, true)
-		LFX.puff(fx_parent, target.global_position + Vector3(0, 1.2, 0), Color(0.6, 0.05, 0.03, 0.9), 10, 0.2, 2.0, -5.0)
+		LFX.puff(fx_parent, impact, Color(0.6, 0.05, 0.03, 0.9), 10, 0.2, 2.0, -5.0)
 		await _w(0.3)
 		_pose("hold", 0.08)
 		await _w(0.12)
@@ -765,8 +766,9 @@ func _melee(reach: float, dmg: float, shake: float) -> void:
 	var to := target.global_position - global_position
 	to.y = 0.0
 	if to.length() < reach and (-global_basis.z).dot(to.normalized()) > 0.25:
+		var impact := target.global_position + Vector3(0, 1.2, 0)
 		_hit(dmg, global_position, false)
-		LFX.puff(fx_parent, target.global_position + Vector3(0, 1.2, 0), Color(0.6, 0.05, 0.03, 0.9), 10, 0.2, 2.0, -5.0)
+		LFX.puff(fx_parent, impact, Color(0.6, 0.05, 0.03, 0.9), 10, 0.2, 2.0, -5.0)
 		_shake(shake)
 
 

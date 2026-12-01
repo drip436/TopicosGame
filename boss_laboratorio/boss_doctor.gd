@@ -21,6 +21,8 @@ signal battle_started
 signal phase_changed(phase: int)
 signal defeated
 
+const IMPACTO := preload("res://mundo/impacto.gd")
+
 const LFX := preload("res://boss_bibliotecario/library_fx.gd")
 const FX := preload("res://boss_profesor/boss_fx.gd")
 const ENEMY := preload("res://mundo/enemy.gd")
@@ -662,6 +664,7 @@ func _atk_grab(id: int) -> void:
 	while t < 0.6:
 		await get_tree().physics_frame
 		if _x(id): return
+		if not _valid_target(): break
 		t += get_physics_process_delta_time()
 		var dir := target.global_position - global_position
 		dir.y = 0.0
@@ -729,7 +732,7 @@ func _atk_grab(id: int) -> void:
 		_hit(18.0, wall, true)
 		FX.burst(fx_parent, wall, false, 50, 1.6)
 		FX.burst(fx_parent, wall, true, 30, 1.0)
-		if target.has_method("add_camera_shake"):
+		if _valid_target() and target.has_method("add_camera_shake"):
 			target.add_camera_shake(0.8)
 	_kinematic = false
 	await _w(1.0)
@@ -844,7 +847,7 @@ func _atk_beam(id: int) -> void:
 			var along := clampf(ap.dot(dir), 0.0, length)
 			if (from + dir * along).distance_to(c) < 1.0:
 				_hit(9.0, from, false)
-				if target.has_method("add_buildup"):
+				if _valid_target() and target.has_method("add_buildup"):
 					target.add_buildup("veneno", 6.0)
 	beam.queue_free()
 	await _w(0.6)
@@ -1043,9 +1046,7 @@ func _hit(dmg: float, from: Vector3, ignore_iframes: bool) -> bool:
 		return false
 	if ignore_iframes and "_iframes" in target:
 		target.set("_iframes", 0.0)
-	var before: float = float(target.get("hp")) if "hp" in target else 0.0
-	target.take_damage(dmg * damage_multiplier, from)
-	return "hp" in target and float(target.get("hp")) < before
+	return IMPACTO.aplicar(target, dmg * damage_multiplier, from)
 
 
 func _melee(reach: float, dot_min: float, dmg: float, poison: float) -> void:
@@ -1059,7 +1060,7 @@ func _melee(reach: float, dot_min: float, dmg: float, poison: float) -> void:
 	fwd.y = 0.0
 	var r := reach * (1.0 if phase == 1 else 1.0)
 	if to.length() < r and (to.length() < 1.2 or fwd.normalized().dot(to.normalized()) > dot_min):
-		if _hit(dmg, global_position, false) and poison > 0.0 and target.has_method("add_buildup"):
+		if _hit(dmg, global_position, false) and poison > 0.0 and _valid_target() and target.has_method("add_buildup"):
 			target.add_buildup("veneno", poison)
 		_shake(0.25)
 
@@ -1069,7 +1070,7 @@ func _aoe(center: Vector3, radius: float, dmg: float, poison: float) -> void:
 		return
 	var to := target.global_position - center
 	if absf(to.y) < 2.5 and Vector2(to.x, to.z).length() < radius:
-		if _hit(dmg, center, false) and poison > 0.0 and target.has_method("add_buildup"):
+		if _hit(dmg, center, false) and poison > 0.0 and _valid_target() and target.has_method("add_buildup"):
 			target.add_buildup("veneno", poison)
 
 

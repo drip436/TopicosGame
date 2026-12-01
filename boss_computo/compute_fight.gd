@@ -99,8 +99,11 @@ func _spawn_boss() -> void:
 		if hud.has_method("set_boss_part"):
 			hud.set_boss_part("PIERNA IZQUIERDA  ·  punto débil", r if r > 0.0 else -1.0))
 	boss.battle_started.connect(func():
+		if _state != "intro":
+			return
 		_state = "fight"
 		battle_started.emit())
+	boss.sonido.connect(_on_sonido)
 	boss.phase_changed.connect(_on_phase)
 	boss.defeated.connect(_on_boss_defeated)
 	var core := _center + Vector3(0, 0, -16)
@@ -144,6 +147,11 @@ func _start() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _state == "lost" and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
 		_retry()
+
+
+func _on_sonido(tipo: StringName, punto: Vector3) -> void:
+	if _state in ["intro", "fight"]:
+		$Sonidos.tocar(tipo, punto)
 
 
 func _on_phase(p: int) -> void:
@@ -197,6 +205,7 @@ func _on_player_died() -> void:
 	if _state != "fight" and _state != "intro":
 		return
 	_state = "lost"
+	$Sonidos.silenciar()
 	if boss:
 		boss.target = null
 	await get_tree().create_timer(1.2).timeout

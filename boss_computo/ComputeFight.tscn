@@ -1,6 +1,10 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://boss_computo/compute_fight.gd" id="1_fight"]
+[ext_resource type="Script" path="res://boss_computo/audio_ada.gd" id="4_sonidos"]
 
 [node name="ComputeFight" type="Node3D"]
 script = ExtResource("1_fight")
+
+[node name="Sonidos" type="Node3D" parent="."]
+script = ExtResource("4_sonidos")

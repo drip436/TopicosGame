@@ -218,6 +218,28 @@ const HUB_SAFE := 30.0
 var shop_pos := Vector3.INF
 
 
+func map_landmarks() -> Array:
+	var points := []
+	for fire in bonfires:
+		if is_instance_valid(fire):
+			points.append([Vector2(fire.global_position.x, fire.global_position.z), fire.title, "Hogueras"])
+	if shop_pos.is_finite():
+		points.append([Vector2(shop_pos.x, shop_pos.z), "Mercader", "Comercio"])
+	for nodes in [_cups, _armor_nodes, _pieces]:
+		for n in nodes:
+			if is_instance_valid(n) and not n.is_queued_for_deletion() and n.is_visible_in_tree():
+				var title := "Taza de café"
+				if n.has_meta("armor_id"):
+					title = String(EQ.ARMORS[n.get_meta("armor_id")]["name"])
+				elif n is KEY:
+					title = n.title
+				points.append([Vector2(n.global_position.x, n.global_position.z), title, "Fragmentos" if n is KEY else "Objetos"])
+	var loot := get_node_or_null("Botin")
+	if loot:
+		points.append_array(loot.map_landmarks())
+	return points
+
+
 func _make_merchant() -> void:
 	var c := SHOP_SPOT
 	var p := _free_near(c, 6.0, 2.2)
@@ -838,12 +860,11 @@ func _drop_key(fight: Node, fight_name: String) -> void:
 		hud.toast("El jefe soltó algo brillante…", 4.0)
 
 
-func _update_key_pieces() -> void:
+func _update_key_pieces(delta: float) -> void:
 	for k in _pieces:
 		if not is_instance_valid(k) or k.taken:
 			continue
-		var d := Vector2(k.global_position.x - player.global_position.x, k.global_position.z - player.global_position.z).length()
-		if d < 2.2 and absf(k.global_position.y - player.global_position.y) < 2.5:
+		if k.acercar_al_jugador(player.global_position, delta, not player.is_dead):
 			k.take()
 			var n := 1
 			var total := 4
@@ -871,7 +892,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_update_lake(delta)
 	_update_pickups()
-	_update_key_pieces()
+	_update_key_pieces(delta)
 	_update_armors()
 	_update_prompt()
 	_tick -= delta

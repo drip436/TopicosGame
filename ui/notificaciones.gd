@@ -148,6 +148,7 @@ func _mostrar(d: Dictionary) -> void:
 
 	_caja.add_child(p)
 	_activas.append(p)
+	p.add_to_group("obstaculos_minimapa")
 	p.modulate.a = 0.0
 	await get_tree().process_frame   # que calcule su alto
 	if not is_instance_valid(p):
@@ -176,7 +177,11 @@ func _mostrar(d: Dictionary) -> void:
 
 
 func _x_destino() -> float:
-	return get_viewport().get_visible_rect().size.x - MARGEN.x - ANCHO
+	var x := get_viewport().get_visible_rect().size.x - MARGEN.x - ANCHO
+	var radar := get_tree().get_first_node_in_group("radar_del_campus") as Control
+	if radar and radar.is_visible_in_tree() and radar.get("esquina") == 0:
+		x = minf(x, radar.position.x - ANCHO - 12)
+	return maxf(0.0, x)
 
 
 func _y_para(p: Control) -> float:

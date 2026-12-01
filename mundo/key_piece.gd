@@ -1,10 +1,10 @@
 extends Node3D
 ## Pieza de la llave del Aula Magna: un fragmento de amuleto dorado con una gema.
-## La suelta cada jefe al morir (VidaDelCampus la coloca). Al pasar encima se recoge
-## y CampusWorld.add_key_piece() cuenta cuántas llevas; con las 4 se abre el portón.
+## Al acercarse el jugador, el fragmento vuela hasta él, incluso desde otro nivel.
 
 const LFX := preload("res://boss_bibliotecario/library_fx.gd")
 const M := preload("enemy_models.gd")
+const RADIO_IMAN := 18.0
 
 signal picked(piece: Node3D)
 
@@ -14,6 +14,7 @@ signal picked(piece: Node3D)
 @export var gem_color: Color = Color(0.4, 0.75, 1.0)
 
 var taken := false
+var _velocidad_iman := 0.0
 var _holder: Node3D
 var _t := 0.0
 var _d := {"meshes": [], "J": {}, "eyes": []}
@@ -60,6 +61,22 @@ func _process(delta: float) -> void:
 	_t += delta
 	_holder.rotation.y += delta * 1.5
 	_holder.position.y = 1.2 + sin(_t * 2.0) * 0.1
+
+
+## La raíz está a nivel de suelo; la gema flota a la altura del torso.
+func acercar_al_jugador(destino: Vector3, delta: float, vivo: bool) -> bool:
+	if not vivo or taken:
+		_velocidad_iman = 0.0
+		return false
+	var diferencia := destino - global_position
+	var horizontal := Vector2(diferencia.x, diferencia.z).length()
+	if horizontal < 2.2 and absf(diferencia.y) < 2.5 and _velocidad_iman == 0.0:
+		return true
+	if _velocidad_iman == 0.0 and horizontal > RADIO_IMAN:
+		return false
+	_velocidad_iman = minf(36.0, maxf(9.0, _velocidad_iman) + 32.0 * delta)
+	global_position = global_position.move_toward(destino, _velocidad_iman * delta)
+	return global_position.distance_squared_to(destino) < 0.6 * 0.6
 
 
 func take() -> void:

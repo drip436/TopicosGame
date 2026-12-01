@@ -442,30 +442,38 @@ func _emit_multimesh(parent: Node3D, mesh: Mesh, xfs: Array, colors: Array) -> v
 		groups[key].append(i)
 	for key: Vector3i in groups:
 		var idx: Array = groups[key]
-		var center := Vector3.ZERO
-		for i in idx:
-			center += (xfs[i] as Transform3D).origin
-		center /= float(idx.size())
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = not colors.is_empty()
-		mm.mesh = mesh
-		mm.instance_count = idx.size()
-		for j in idx.size():
-			var xf: Transform3D = xfs[idx[j]]
-			xf.origin -= center
-			mm.set_instance_transform(j, xf)
-			if not colors.is_empty():
-				mm.set_instance_color(j, colors[idx[j]])
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.position = center
-		if key.z < MM_RANGES.size():
-			mmi.visibility_range_end = float(MM_RANGES[key.z][1])
-			mmi.visibility_range_end_margin = 6.0
-		if key.z == 0 or not colors.is_empty():
-			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(mmi)
+		_submit_batch(parent, mesh, xfs, colors, idx, key.z)
+
+
+func _submit_batch(parent: Node3D, mesh: Mesh, xfs: Array, colors: Array, idx: Array, size_class: int) -> void:
+	_build_batch(parent, mesh, xfs, colors, idx, size_class)
+
+
+func _build_batch(parent: Node3D, mesh: Mesh, xfs: Array, colors: Array, idx: Array, size_class: int) -> void:
+	var center := Vector3.ZERO
+	for i in idx:
+		center += (xfs[i] as Transform3D).origin
+	center /= float(idx.size())
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = not colors.is_empty()
+	mm.mesh = mesh
+	mm.instance_count = idx.size()
+	for j in idx.size():
+		var xf: Transform3D = xfs[idx[j]]
+		xf.origin -= center
+		mm.set_instance_transform(j, xf)
+		if not colors.is_empty():
+			mm.set_instance_color(j, colors[idx[j]])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.position = center
+	if size_class < MM_RANGES.size():
+		mmi.visibility_range_end = float(MM_RANGES[size_class][1])
+		mmi.visibility_range_end_margin = 6.0
+	if size_class == 0 or not colors.is_empty():
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mmi)
 
 
 func _rebar(at: Vector3, n: int) -> void:
@@ -538,6 +546,9 @@ func _building(origin: Vector3, yaw: float, nx: int, nz: int, floors: int, sever
 
 	var hx := nx * BAY * 0.5
 	var hz := nz * BAY * 0.5
+	if not Engine.is_editor_hint():
+		holder.set_meta("semiejes_planta", Vector2(hx, hz))
+		holder.add_to_group("edificios_del_plano")
 
 	# Mapa de alturas: un punto de colapso cerca de un borde.
 	var cc := Vector2(rng.randf_range(0, nx - 1), rng.randf_range(0, nz - 1))

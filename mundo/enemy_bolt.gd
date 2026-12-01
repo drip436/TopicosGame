@@ -4,6 +4,8 @@ extends Node3D
 ##   "spit"   escupitajo venenoso de los mutantes (vuela en arco, acumula veneno).
 ## Rodar (invulnerabilidad) lo esquiva; choca con el escenario.
 
+const IMPACTO := preload("res://mundo/impacto.gd")
+
 const LFX := preload("res://boss_bibliotecario/library_fx.gd")
 
 var kind := "laser"
@@ -102,11 +104,10 @@ func _physics_process(delta: float) -> void:
 		if c.distance_to(next) < 0.75 + 0.15 * size:
 			if "_iframes" in target and float(target.get("_iframes")) > 0.0:
 				return
-			var before: float = float(target.get("hp")) if "hp" in target else 0.0
-			if target.has_method("take_damage"):
-				target.take_damage(damage, global_position)
-			if buildup > 0.0 and target.has_method("add_buildup") and "hp" in target and float(target.get("hp")) < before:
-				target.add_buildup("veneno", buildup)
+			var victima := target
+			var landed := IMPACTO.aplicar(victima, damage, global_position)
+			if landed and buildup > 0.0 and IMPACTO.vivo(victima) and victima.has_method("add_buildup"):
+				victima.add_buildup("veneno", buildup)
 			_finish()
 
 

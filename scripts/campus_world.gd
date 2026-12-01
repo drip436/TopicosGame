@@ -171,6 +171,89 @@ var _prefab_local := false
 var _prefab_scale := Vector3.ONE
 
 
+## Las recetas conservan posiciones y materiales. Cada secci?n activa posee sus nodos.
+class Section:
+	var bounds: Rect2
+	var parent: Node3D
+	var build: Callable
+	var batches: Array[Callable] = []
+	var content: Node3D
+	var distance := INF
+
+const STREAM_RADIUS := {"patata": 62.0, "baja": 90.0, "media": 120.0, "alta": 155.0}
+var _sections: Array[Section] = []
+var _batch_sections := {}
+var _pending: Array[Section] = []
+var _last_focus := Vector2(INF, INF)
+var _last_radius := 0.0
+
+
+func _section(bounds: Rect2, parent: Node3D, builder := Callable()) -> Section:
+	var section := Section.new()
+	section.bounds = bounds
+	section.parent = parent
+	section.build = builder
+	_sections.append(section)
+	return section
+
+
+func _submit_batch(parent: Node3D, mesh: Mesh, xfs: Array, colors: Array, idx: Array, size_class: int) -> void:
+	if Engine.is_editor_hint() or _prefab_local or parent != w_zone:
+		super._submit_batch(parent, mesh, xfs, colors, idx, size_class)
+		return
+	var first: Transform3D = xfs[idx[0]]
+	var cell := Vector2i(floori(first.origin.x / MM_CELL), floori(first.origin.z / MM_CELL))
+	if not _batch_sections.has(cell):
+		_batch_sections[cell] = _section(Rect2(Vector2(cell) * MM_CELL, Vector2.ONE * MM_CELL), parent)
+	var section: Section = _batch_sections[cell]
+	# Incluir la huella completa de muros y caminos largos.
+	var box := mesh.get_aabb()
+	for i in idx:
+		var xf: Transform3D = xfs[i]
+		var extent := xf * box
+		section.bounds = section.bounds.expand(Vector2(extent.position.x, extent.position.z))
+		section.bounds = section.bounds.expand(Vector2(extent.end.x, extent.end.z))
+	section.batches.append(_build_batch.bind(mesh, xfs, colors, idx, size_class))
+
+
+func _update_sections() -> void:
+	var focus := get_tree().get_first_node_in_group("player") as Node3D
+	if not focus:
+		focus = get_viewport().get_camera_3d()
+	if not focus:
+		return
+	var point := Vector2(focus.global_position.x, focus.global_position.z)
+	var settings := get_node_or_null("/root/Rendimiento")
+	var radius := float(STREAM_RADIUS.get(settings.get("nivel") if settings else "baja", 90.0))
+	if radius != _last_radius or point.distance_squared_to(_last_focus) >= 16.0:
+		_last_focus = point
+		_last_radius = radius
+		_pending.clear()
+		for section in _sections:
+			var nearest := point.clamp(section.bounds.position, section.bounds.end)
+			section.distance = point.distance_to(nearest)
+			if section.content:
+				if section.distance > radius + MM_CELL:
+					section.content.queue_free()
+					section.content = null
+			elif section.distance <= radius:
+				_pending.append(section)
+		_pending.sort_custom(func(a: Section, b: Section) -> bool: return a.distance > b.distance)
+	var deadline := Time.get_ticks_usec() + 2500
+	while not _pending.is_empty():
+		var section: Section = _pending.pop_back()
+		var content := Node3D.new()
+		content.name = "Generated" if section.parent is PREFAB else "Section"
+		section.parent.add_child(content)
+		section.content = content
+		if section.build.is_valid():
+			section.build.call(content)
+		for batch in section.batches:
+			batch.call(content)
+		if Time.get_ticks_usec() >= deadline and (_pending.is_empty() or _pending.back().distance > 12.0):
+			break
+
+
 func _enter_tree() -> void:
 	add_to_group("campus_world")
 
@@ -200,6 +283,10 @@ func request_rebuild() -> void:
 
 
 func _build() -> void:
+	_sections.clear()
+	_pending.clear()
+	_batch_sections.clear()
+	_last_radius = 0.0
 	if _root and is_instance_valid(_root):
 		_root.free()
 	_root = Node3D.new()
@@ -257,13 +344,13 @@ func _build() -> void:
 	_make_sector_walls()
 	_make_alamedas()
 	_make_density()
+	_circle_cells.clear()
+	_rect_cells.clear()
+	_path_cells.clear()
 	_index_placement_areas()
 	_make_nature()
 	_make_filler()
 	_make_wild_grass()
-	_circle_cells.clear()
-	_rect_cells.clear()
-	_path_cells.clear()
 	_collision_cells.clear()
 	_make_world_fx()
 	_make_markers()
@@ -283,6 +370,29 @@ func _build() -> void:
 
 
 # ================================================================ API pública
+
+## Datos cartográficos independientes de las secciones cargadas.
+func map_landmarks() -> Array:
+	var points := [[Vector2.ZERO, "Catedrático de Hierro · Plaza", "Jefes", "profesor"]]
+	for id in ["biblioteca", "computo", "laboratorio", "final"]:
+		var arena := get_arena(id)
+		var c: Vector3 = arena.center
+		points.append([Vector2(c.x, c.z), arena.name, "Jefes", id])
+	for zone in _extra_zones + ZONES.slice(4):
+		points.append([zone[0], zone[2], "Lugares"])
+	for lake in get_lakes():
+		var c: Vector3 = lake.node.global_position
+		points.append([Vector2(c.x, c.z), "Lago del campus", "Lugares"])
+	for hall in _hall_data:
+		points.append([Vector2(hall.origin.x, hall.origin.z), hall.title, "Pasos"])
+	for shortcut in shortcuts:
+		points.append([Vector2(shortcut.pos.x, shortcut.pos.z), shortcut.title, "Pasos"])
+	return points
+
+
+func map_paths() -> Array:
+	return _paths
+
 
 ## Datos de cada arena para configurar la pelea de su jefe.
 func get_arena(id: String) -> Dictionary:
@@ -482,7 +592,10 @@ func _calm_puddles() -> void:
 
 
 func _process(delta: float) -> void:
-	if Engine.is_editor_hint() or not _explore or not show_area_titles:
+	if Engine.is_editor_hint():
+		return
+	_update_sections()
+	if not _explore or not show_area_titles:
 		return
 	_zone_t -= delta
 	if _zone_t > 0.0:
@@ -538,6 +651,7 @@ func _build_title_ui() -> void:
 	_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title_label.modulate.a = 0.0
 	root.add_child(_title_label)
+	_title_label.add_to_group("obstaculos_minimapa")
 	_title_line = ColorRect.new()
 	_title_line.color = Color(0.85, 0.78, 0.6, 0.7)
 	_title_line.anchor_left = 0.35
@@ -547,6 +661,7 @@ func _build_title_ui() -> void:
 	_title_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title_line.modulate.a = 0.0
 	root.add_child(_title_line)
+	_title_line.add_to_group("obstaculos_minimapa")
 
 
 func _show_title(text: String) -> void:
@@ -794,6 +909,7 @@ func _flush_colors(parent: Node3D) -> void:
 
 
 func _begin_zone(n: String) -> Node3D:
+	_batch_sections.clear()
 	w_zone = Node3D.new()
 	w_zone.name = n
 	(_zone_parent if _zone_parent else _root).add_child(w_zone)
@@ -3198,7 +3314,8 @@ func _fountain_plaza(zone: Node3D, c: Vector3, r: float) -> void:
 
 ## Fuente con tazón central. `jets` = todavía sale agua.
 func _fountain(zone: Node3D, c: Vector3, r: float, jets: bool) -> void:
-	fountains.append([c, r])
+	if not _prefab_local:
+		fountains.append([c, r])
 	var n := 28
 	for i in n:
 		var a := TAU * i / n
@@ -4193,21 +4310,27 @@ func _stall(zone: Node3D, p: Vector3, yaw: float) -> void:
 ## Pasto silvestre en todo el terreno libre, en bloques de 40 m.
 func _make_wild_grass() -> void:
 	var zone := _begin_zone("PastoSilvestre")
-	var chunk := 40.0
-	var x := BOUNDS.position.x
-	while x < BOUNDS.end.x:
-		var z := BOUNDS.position.y
-		while z < BOUNDS.end.y:
-			var center := Vector3(x + chunk * 0.5, 0, z + chunk * 0.5)
-			var pts: Array = []
-			for i in int(chunk * chunk * 0.22):
-				var p := Vector2(x + rng.randf() * chunk, z + rng.randf() * chunk)
-				if _is_free(p, 0.6):
-					pts.append(Vector3(p.x, 0, p.y))
-			_tufts(zone, center, pts)
-			z += chunk
-		x += chunk
+	for x in range(int(BOUNDS.position.x), int(BOUNDS.end.x), int(MM_CELL)):
+		for z in range(int(BOUNDS.position.y), int(BOUNDS.end.y), int(MM_CELL)):
+			var bounds := Rect2(Vector2(x, z), Vector2.ONE * MM_CELL)
+			if Engine.is_editor_hint():
+				_grass_section(zone, bounds)
+			else:
+				_section(bounds, zone, _grass_section.bind(bounds))
 	_end_zone()
+
+
+func _grass_section(parent: Node3D, bounds: Rect2) -> void:
+	var saved_state := rng.state
+	rng.seed = hash([seed_value, bounds.position])
+	var pts: Array = []
+	for i in int(MM_CELL * MM_CELL * 0.22):
+		var p := bounds.position + Vector2(rng.randf(), rng.randf()) * MM_CELL
+		if _is_free(p, 0.6):
+			pts.append(Vector3(p.x, 0, p.y))
+	var center := bounds.get_center()
+	_tufts(parent, Vector3(center.x, 0, center.y), pts)
+	rng.state = saved_state
 
 
 # ---------------------------------------------------------------- más zonas
@@ -5947,13 +6070,19 @@ func _find_prefabs() -> Array:
 
 func _make_prefabs() -> void:
 	for pf in _find_prefabs():
-		_build_prefab(pf)
+		var bounds := _register_prefab(pf)
+		if Engine.is_editor_hint():
+			var content := Node3D.new()
+			content.name = "Generated"
+			pf.add_child(content)
+			_build_prefab(content, pf)
+		else:
+			_section(bounds, pf, _build_prefab.bind(pf))
 
 
-func _build_prefab(pf: Node3D) -> void:
-	var content := Node3D.new()
-	content.name = "Generated"
-	pf.add_child(content)
+func _build_prefab(content: Node3D, pf: Node3D) -> void:
+	var saved_units := _units
+	_units = saved_units.duplicate() if not Engine.is_editor_hint() else saved_units
 	# Se genera alrededor del origen; el nodo del prefab lo coloca y lo gira.
 	var saved_state := rng.state
 	var saved_body := w_body
@@ -5964,13 +6093,12 @@ func _build_prefab(pf: Node3D) -> void:
 	var nt := _tree_pts.size()
 	w_body = StaticBody3D.new()
 	w_body.name = "Collision"
-	content.add_child(w_body)
 	# Si el prefab está escalado en el editor, el cuerpo de colisión no hereda esa escala
 	# (Jolt no la admite): se coloca sin escala y _wc ajusta el tamaño de cada caja.
 	_prefab_scale = pf.global_basis.get_scale()
 	if not _prefab_scale.is_equal_approx(Vector3.ONE):
 		w_body.top_level = true
-		w_body.global_transform = Transform3D(pf.global_basis.orthonormalized(), pf.global_position)
+		w_body.transform = Transform3D(pf.global_basis.orthonormalized(), pf.global_position)
 	_zone_parent = content
 	_prefab_local = true
 	rng.seed = hash(int(pf.variation) * 7919 + int(pf.kind) * 104729 + int(pf.zone) * 31 + int(pf.robot) * 13 + int(pf.vehicle) * 7 + int(pf.ruin) * 3 + 17)
@@ -6004,6 +6132,7 @@ func _build_prefab(pf: Node3D) -> void:
 			_make_lake(c, pf.lake_radii.x, pf.lake_radii.y)
 		_:
 			_build_zone(pf, c)
+	content.add_child(w_body)
 	_prefab_local = false
 	_prefab_scale = Vector3.ONE
 	_zone_parent = null
@@ -6014,6 +6143,12 @@ func _build_prefab(pf: Node3D) -> void:
 	_blocked_rects.resize(nr)
 	_extra_zones.resize(nz)
 	_tree_pts.resize(nt)
+	_units = saved_units
+
+
+func _register_prefab(pf: Node3D) -> Rect2:
+	var kind_name: String = PREFAB.Kind.keys()[pf.kind]
+	var title: String = pf.title
 	# Huella en el mundo: árboles, pasto y relleno no la invaden
 	var fp: Vector2 = pf.footprint()
 	var xf := pf.global_transform
@@ -6031,6 +6166,10 @@ func _build_prefab(pf: Node3D) -> void:
 		_reserve(Vector2(gp.x, gp.z), minf(fp.x, fp.y) * 0.5)
 	if title != "" and kind_name != "EDIFICIO_EN_RUINAS":
 		_extra_zones.push_front([Vector2(gp.x, gp.z), maxf(fp.x, fp.y) * 0.5 + 4.0, title])
+	if kind_name in ["FACULTAD", "FUENTE"]:
+		var r := 3.6 if kind_name == "FACULTAD" else minf(5.5, pf.plaza_radius * 0.45)
+		fountains.append([gp, r * maxf(xf.basis.x.length(), xf.basis.z.length())])
+	return Rect2(mn, mx - mn)
 
 
 ## Avisa (panel Output) si un prefab tapa un edificio de conexión o cruza una

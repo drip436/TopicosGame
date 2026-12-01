@@ -15,6 +15,8 @@ signal battle_started
 signal phase_changed(phase: int)
 signal defeated
 
+const IMPACTO := preload("res://mundo/impacto.gd")
+
 const FX := preload("boss_fx.gd")
 const STRIKE := preload("lightning_strike.gd")
 const BOSS_SKIN := preload("boss_skin.gd")
@@ -659,13 +661,12 @@ func _clamp_arena(p: Vector3) -> Vector3:
 
 
 func _hit_target(dmg: float, from: Vector3, electric: bool = false) -> void:
-	if _valid_target() and target.has_method("take_damage"):
-		var before: float = float(target.get("hp")) if "hp" in target else 0.0
-		target.take_damage(dmg * damage_multiplier, from)
-		# Solo si el golpe entró (rodar lo esquiva) y con baja probabilidad
-		if electric and target.has_method("apply_status") and "hp" in target \
-				and float(target.get("hp")) < before and _rng.randf() < electrocute_chance:
-			target.apply_status("electrocutado", 2.0)
+	if not _valid_target():
+		return
+	var victima := target
+	var landed := IMPACTO.aplicar(victima, dmg * damage_multiplier, from)
+	if landed and electric and IMPACTO.vivo(victima) and victima.has_method("apply_status") and _rng.randf() < electrocute_chance:
+		victima.apply_status("electrocutado", 2.0)
 
 
 func _check_ball_hit(radius: float, dmg: float) -> void:

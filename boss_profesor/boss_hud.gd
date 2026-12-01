@@ -163,6 +163,7 @@ func _ready() -> void:
 	_banner_band.stretch_mode = TextureRect.STRETCH_SCALE
 	_banner_band.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_banner.add_child(_banner_band)
+	_banner_band.add_to_group("obstaculos_minimapa")
 	_banner_label = _label(_banner, "", 78, Color(0.9, 0.75, 0.35))
 	_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -173,6 +174,7 @@ func _ready() -> void:
 	_equip.font = _font
 	_equip.visible = false
 	_root.add_child(_equip)
+	_equip.add_to_group("obstaculos_minimapa")
 
 	_hint = _label(_root, "", 15, Color(0.85, 0.85, 0.85, 0.8))
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
@@ -195,6 +197,7 @@ func _label(parent: Control, text: String, size: int, color: Color) -> Label:
 	l.add_theme_constant_override("shadow_offset_y", 2)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(l)
+	l.add_to_group("obstaculos_minimapa")
 	return l
 
 
@@ -203,6 +206,7 @@ func _rect(parent: Control, c: Color) -> ColorRect:
 	r.color = c
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(r)
+	r.add_to_group("obstaculos_minimapa")
 	return r
 
 

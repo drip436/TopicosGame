@@ -10,10 +10,12 @@ const PANEL_EQUIPO := preload("res://ui/panel_equipo.gd")
 const AJUSTES := preload("res://ui/panel_ajustes.gd")
 const MENU_EQUIPO := preload("res://ui/menu_equipo.gd")
 const CLASSES := preload("res://jugador/player_classes.gd")
+const MAPA := preload("res://ui/minimapa.gd")
 const MENU := "res://Scenes/UI.tscn"
 
 var player: Node
 var abierto := false
+var _mini: MAPA
 var _raiz: Control
 var _contenido: PanelContainer
 var _botones := {}
@@ -24,6 +26,9 @@ var _seccion := ""
 func _ready() -> void:
 	layer = 100
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_mini = MAPA.new()
+	_mini.player = player
+	add_child(_mini)
 	_raiz = Control.new()
 	_raiz.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_raiz.visible = false
@@ -46,10 +51,18 @@ func _ready() -> void:
 	borde.anchor_bottom = 1.0
 	borde.offset_left = -2
 	franja.add_child(borde)
+	var lista := ScrollContainer.new()
+	lista.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	lista.offset_left = 46
+	lista.offset_top = 36
+	lista.offset_right = -16
+	lista.offset_bottom = -18
+	lista.follow_focus = true
+	lista.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	franja.add_child(lista)
 	var col := VBoxContainer.new()
-	col.position = Vector2(46, 60)
 	col.add_theme_constant_override("separation", 12)
-	franja.add_child(col)
+	lista.add_child(col)
 	col.add_child(E.titulo("PAUSA", 44))
 	var sub := E.etiqueta("", 15, E.TEXTO_TENUE)
 	sub.name = "Sub"
@@ -58,7 +71,7 @@ func _ready() -> void:
 	var sep := Control.new()
 	sep.custom_minimum_size = Vector2(0, 12)
 	col.add_child(sep)
-	for b in [["continuar", "Continuar"], ["estado", "Estado del personaje"], ["equipo", "Equipo"], ["controles", "Controles"], ["ajustes", "Ajustes"], ["rendimiento", "Rendimiento"],
+	for b in [["continuar", "Continuar"], ["mapa", "Mapa del campus"], ["estado", "Estado del personaje"], ["equipo", "Equipo"], ["controles", "Controles"], ["ajustes", "Ajustes"], ["rendimiento", "Rendimiento"],
 			["hoguera", "Volver a la hoguera"], ["menu", "Menú principal"], ["salir", "Salir del juego"]]:
 		var btn := E.boton(b[1], 20, 330, 50)
 		btn.pressed.connect(_on_boton.bind(b[0]))
@@ -78,6 +91,18 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
+		if not abierto and _puede_abrir_equipo():
+			abrir("mapa")
+		elif abierto and _confirmaciones().is_empty():
+			if _seccion == "mapa":
+				cerrar()
+			else:
+				_mostrar("mapa")
+		else:
+			return
+		get_viewport().set_input_as_handled()
+		return
 	# I: menú de equipo (cambiar armas y armaduras) sin pasar por la pausa
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_I and not abierto:
 		if _puede_abrir_equipo():
@@ -89,7 +114,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		if abierto:
 			# Esc cierra primero una confirmación abierta, luego el menú
-			var conf := _raiz.get_children().filter(func(c): return c is ColorRect and c.mouse_filter == Control.MOUSE_FILTER_STOP and c != _raiz.get_child(0))
+			var conf := _confirmaciones()
 			if conf.size() > 0:
 				conf[-1].queue_free()
 			else:
@@ -99,6 +124,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _confirmaciones() -> Array:
+	return _raiz.get_children().filter(func(c): return c is ColorRect and c != _raiz.get_child(0))
+
+
 ## No durante cinemáticas, con el juego ya pausado (tienda, otro menú) ni muerto.
 func _puede_abrir_equipo() -> bool:
 	if player == null or get_tree().paused or get_tree().has_meta("intro_activa"):
@@ -106,7 +135,7 @@ func _puede_abrir_equipo() -> bool:
 	return not bool(player.get("input_locked")) and not bool(player.get("is_dead"))
 
 
-func abrir() -> void:
+func abrir(seccion := "estado") -> void:
 	if abierto:
 		return
 	abierto = true
@@ -118,7 +147,7 @@ func abrir() -> void:
 	(_raiz.find_child("Sub", true, false) as Label).text = "%s · %s\nTiempo jugado  %s" % [cls.get("name", ""), cls.get("role", ""),
 		partida.formato_tiempo(partida.tiempo) if partida else "--"]
 	_btn_hoguera.disabled = _en_pelea() or player == null or bool(player.get("is_dead"))
-	_mostrar("estado")
+	_mostrar(seccion)
 	_botones["continuar"].grab_focus.call_deferred()
 
 
@@ -133,7 +162,7 @@ func _on_boton(id: String) -> void:
 	match id:
 		"continuar":
 			cerrar()
-		"estado", "equipo", "controles", "ajustes", "rendimiento":
+		"mapa", "estado", "equipo", "controles", "ajustes", "rendimiento":
 			_mostrar(id)
 		"hoguera":
 			E.confirmar(_raiz, "¿Volver a la última hoguera?\nÚsalo si te quedaste atorado. Los enemigos reaparecen.", _volver_hoguera)
@@ -155,6 +184,35 @@ func _mostrar(seccion: String) -> void:
 	v.add_theme_constant_override("separation", 12)
 	scroll.add_child(v)
 	match seccion:
+		"mapa":
+			v.add_child(E.titulo("MAPA DEL CAMPUS", 30))
+			var plano := MAPA.new()
+			plano.ampliado = true
+			plano.player = player
+			plano.custom_minimum_size.y = clampf(get_viewport().get_visible_rect().size.y - 355, 240, 540)
+			v.add_child(plano)
+			var leyenda := HFlowContainer.new()
+			leyenda.add_theme_constant_override("h_separation", 16)
+			v.add_child(leyenda)
+			leyenda.add_child(E.etiqueta("▲ Tú", 16, Color.WHITE))
+			for tipo: String in MAPA.COLORES:
+				var clave := HBoxContainer.new()
+				leyenda.add_child(clave)
+				var simbolo := TextureRect.new()
+				simbolo.texture = MAPA.ICONOS.textura(tipo, MAPA.COLORES[tipo])
+				simbolo.custom_minimum_size = Vector2(20, 20)
+				simbolo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				simbolo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				clave.add_child(simbolo)
+				clave.add_child(E.etiqueta(tipo, 16))
+			v.add_child(E.etiqueta("Pasa el cursor sobre un punto para ver su nombre.", 16, E.TEXTO_TENUE))
+			v.add_child(E.etiqueta("Esquina del minimapa", 18))
+			var selector := OptionButton.new()
+			for nombre: String in MAPA.ESQUINAS:
+				selector.add_item(nombre)
+			selector.select(_mini.esquina)
+			selector.item_selected.connect(_mini.cambiar_esquina)
+			v.add_child(selector)
 		"estado":
 			_estado(v)
 		"equipo":
@@ -255,7 +313,7 @@ func _controles(v: VBoxContainer) -> void:
 	for c in [["WASD", "Moverse"], ["Shift", "Correr"], ["Espacio", "Rodar (esquivar)"], ["Clic izquierdo", "Atacar (repite para el combo)"],
 			["Clic derecho", "Habilidad de la clase"], ["Rueda / Tab", "Fijar objetivo"], ["R / F", "Beber café (curar)"],
 			["E", "Encender / descansar en hoguera · abrir cofres · recoger armas"], ["I", "Equipo (cambiar armas y armaduras)"], ["Q", "Cambiar hechizo / IA"], ["G", "Bebida energética (maná)"],
-			["0 – 4", "Equipar armadura de resistencia en la hoguera"], ["Esc", "Pausa"]]:
+			["0 – 4", "Equipar armadura de resistencia en la hoguera"], ["M", "Mapa del campus"], ["Esc", "Pausa"]]:
 		_fila(v, c[0], c[1])
 	v.add_child(E.linea())
 	v.add_child(E.etiqueta("Tu clase: %s" % cls["name"], 18, E.NEON, 600))

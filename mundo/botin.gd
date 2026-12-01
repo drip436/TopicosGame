@@ -121,6 +121,19 @@ func _crear(id: String) -> void:
 	_items[id] = {"node": node, "tipo": d["tipo"], "tomado": tomado, "color": col, "arma": d["arma"]}
 
 
+func map_landmarks() -> Array:
+	var points := []
+	for item in _items.values():
+		if item.tomado or not is_instance_valid(item.node):
+			continue
+		var pos: Vector3 = item.node.global_position
+		var title := String(EQ.weapon(item.arma).get("name", "Arma"))
+		if item.tipo == "cofre":
+			title = "Cofre · " + title
+		points.append([Vector2(pos.x, pos.z), title, "Objetos"])
+	return points
+
+
 ## Escondite que construyó CampusWorld para este lugar ({} si no hay).
 func _sitio_del_mundo(id: String) -> Dictionary:
 	var world = vida.get("world") if vida else null
@@ -591,6 +604,7 @@ func _build_ui() -> void:
 	_prompt.offset_bottom = -150
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	raiz.add_child(_prompt)
+	_prompt.add_to_group("obstaculos_minimapa")
 	_tarjeta = E.panel(0.94)
 	_tarjeta.anchor_left = 0.5
 	_tarjeta.anchor_right = 0.5
@@ -600,6 +614,7 @@ func _build_ui() -> void:
 	_tarjeta.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tarjeta.modulate.a = 0.0
 	raiz.add_child(_tarjeta)
+	_tarjeta.add_to_group("obstaculos_minimapa")
 
 
 func _mostrar_tarjeta(arma: String, creditos: int) -> void:

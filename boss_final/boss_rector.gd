@@ -22,6 +22,8 @@ signal defeated
 ## Frases que dice durante la pelea (el controlador las muestra como subtítulos).
 signal said(text: String, time: float)
 
+const IMPACTO := preload("res://mundo/impacto.gd")
+
 const LFX := preload("res://boss_bibliotecario/library_fx.gd")
 const FX := preload("res://boss_profesor/boss_fx.gd")
 const BOSS_SKIN := preload("res://boss_profesor/boss_skin.gd")
@@ -961,6 +963,10 @@ func _atk_teleport(id: int) -> void:
 	_blink_out()
 	await _w(0.3)
 	if _x(id): return
+	if not _valid_target():
+		_blink_in()
+		_end(id, 0.3)
+		return
 	var tf := target.global_position - global_position
 	tf.y = 0.0
 	var p := _in_arena(target.global_position + tf.normalized() * 2.3)
@@ -1085,14 +1091,13 @@ func _lead(t: float) -> Vector3:
 func _hit(dmg: float, from: Vector3, electric := false, burn := false) -> bool:
 	if not _valid_target() or not target.has_method("take_damage"):
 		return false
-	var before: float = float(target.get("hp")) if "hp" in target else 0.0
-	target.take_damage(dmg * damage_multiplier, from)
-	var landed: bool = "hp" in target and float(target.get("hp")) < before
-	if landed and target.has_method("apply_status"):
+	var victima := target
+	var landed := IMPACTO.aplicar(victima, dmg * damage_multiplier, from)
+	if landed and IMPACTO.vivo(victima) and victima.has_method("apply_status"):
 		if electric and _rng.randf() < electrocute_chance:
-			target.apply_status("electrocutado", 2.0)
+			victima.apply_status("electrocutado", 2.0)
 		if burn:
-			target.apply_status("quemadura", 5.0)
+			victima.apply_status("quemadura", 5.0)
 	return landed
 
 
@@ -1106,8 +1111,9 @@ func _melee(reach: float, dot_min: float, dmg: float) -> void:
 	var fwd := -global_basis.z
 	fwd.y = 0.0
 	if to.length() < reach and (to.length() < 1.0 or fwd.normalized().dot(to.normalized()) > dot_min):
+		var impact := target.global_position + Vector3(0, 1.1, 0)
 		_hit(dmg * (1.25 if phase == 2 else 1.0), global_position, false, false)
-		FX.burst(fx_parent, target.global_position + Vector3(0, 1.1, 0), true, 12, 0.5)
+		FX.burst(fx_parent, impact, true, 12, 0.5)
 		_shake(0.2)
 
 

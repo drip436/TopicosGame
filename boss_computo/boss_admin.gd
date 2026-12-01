@@ -20,6 +20,7 @@ extends CharacterBody3D
 ## electromagnético. Hay que pegar y salir, no quedarse ahí.
 ## El controlador de la pelea es compute_fight.gd.
 
+signal sonido(tipo: StringName, posicion: Vector3)
 signal health_changed(current: float, maximum: float)
 signal damaged(amount: float)
 signal battle_started
@@ -149,6 +150,7 @@ func begin_intro() -> void:
 	_kinematic = true
 	_code_burst(global_position + Vector3(0, 4.6, 0), ["INTRUSO DETECTADO", "protocolo_defensa.start()", "desconectando del núcleo..."], Color(1.0, 0.35, 0.3))
 	await _w(1.0)
+	sonido.emit(&"servo", global_position)
 	_pose("boot", 0.6)
 	LFX.puff(fx_parent, global_position + Vector3(0, 3.2, 1.0), Color(0.6, 1.6, 2.6, 1), 40, 0.15, 5.0, 0.0)
 	await _w(0.8)
@@ -159,6 +161,7 @@ func begin_intro() -> void:
 		var tw := create_tween()
 		tw.tween_method(func(v: float): rotation.y = lerp_angle(t0, want, v), 0.0, 1.0, 1.4).set_trans(Tween.TRANS_SINE)
 	await _w(1.5)
+	sonido.emit(&"pulso", global_position)
 	_pose("roar", 0.35)
 	_set_eye(Color(1.0, 0.25, 0.2), 7.0)
 	_shake(0.4)
@@ -185,11 +188,13 @@ func take_damage(amount: float, from_pos: Variant = null) -> void:
 			leg_changed.emit(leg_hp / leg_max_health)
 			_leg_t = maxf(_leg_t, 0.6)
 			var knee: Vector3 = (J["kn_l"] as Node3D).global_position
+			sonido.emit(&"blindaje", knee)
 			FX.burst(fx_parent, knee, true, 40, 1.0)
 			LFX.puff(fx_parent, knee, Color(3.0, 1.6, 0.4, 1), 16, 0.15, 4.0, -6.0)
 			m_weak.emission_energy_multiplier = lerpf(2.0, 8.0, 1.0 - leg_hp / leg_max_health)
 		else:
 			dmg = amount * armor_multiplier
+			sonido.emit(&"blindaje", global_position)
 			FX.burst(fx_parent, global_position + Vector3(0, 2.8, 0), true, 14, 0.6)
 	health -= dmg
 	_flash = 1.0
@@ -442,6 +447,7 @@ func _atk_combo(id: int) -> void:
 		if _x(id): return
 		_tracking = 0.2
 		_lunge = -global_basis.z * 6.0
+		sonido.emit(&"corte", global_position)
 		_pose("slash_" + side, 0.12)
 		await _w(0.1)
 		if _x(id): return
@@ -461,6 +467,7 @@ func _atk_thrust(id: int) -> void:
 	await _w(0.75)
 	if _x(id): return
 	_tracking = 0.1
+	sonido.emit(&"corte", global_position)
 	_pose("thrust", 0.1)
 	_lunge = -global_basis.z * 15.0
 	for k in 4:
@@ -477,6 +484,7 @@ func _atk_spin(id: int) -> void:
 	_pose("spin_wind", 0.35)
 	await _w(0.6)
 	if _x(id): return
+	sonido.emit(&"corte", global_position)
 	_pose("spin", 0.1)
 	var t0 := rotation.y
 	var tw := create_tween()
@@ -499,6 +507,7 @@ func _atk_stomp(id: int) -> void:
 	if _x(id): return
 	_pose("stomp", 0.08)
 	_shake(0.45)
+	sonido.emit(&"pisoton", global_position)
 	_aoe(global_position, 4.6, 20.0)
 	FX.shockwave(fx_parent, global_position, 4.6, Color(1.0, 0.6, 0.2), 0.45)
 	LFX.puff(fx_parent, global_position + Vector3(0, 0.3, 0), Color(0.5, 0.48, 0.45, 0.8), 30, 0.6, 5.0, 2.0)
@@ -520,6 +529,7 @@ func _atk_pulse(id: int) -> void:
 	_shake(0.5)
 	FX.shockwave(fx_parent, global_position + Vector3(0, 1.0, 0), 6.0, Color(0.5, 0.85, 1.0), 0.4)
 	FX.burst(fx_parent, global_position + Vector3(0, 2.0, 0), true, 80, 2.0)
+	sonido.emit(&"pulso", global_position)
 	_aoe(global_position, 6.0, 10.0, true)
 	if _valid_target():
 		var away := target.global_position - global_position
@@ -577,6 +587,7 @@ func _atk_cable_ring(id: int) -> void:
 	if _x(id):
 		_free(ring)
 		return
+	sonido.emit(&"pulso", global_position)
 	_aoe(global_position, 6.5, 14.0, true)
 	FX.shockwave(fx_parent, global_position, 6.5, Color(0.4, 0.8, 1.0), 0.4)
 	_free(ring)
@@ -654,6 +665,7 @@ func _whip(cable_idx: int, p: Vector3, extend: float, dmg: float) -> void:
 	var tw := mi.create_tween()
 	tw.tween_method(draw, 0.0, 1.0, extend)
 	tw.tween_callback(func():
+		sonido.emit(&"latigo", p)
 		FX.burst(fx_parent, p + Vector3(0, 0.2, 0), true, 24, 0.9)
 		FX.scorch(fx_parent, p, 1.4, true)
 		if dmg > 0.0:
@@ -690,6 +702,8 @@ func _atk_script(id: int) -> void:
 
 
 func _set_weapon(kind: String, animate: bool) -> void:
+	if animate:
+		sonido.emit(&"servo", global_position)
 	current_weapon = kind
 	_weapon_uses = 2 if kind != "martillo" else 1
 	for c in weapon_r.get_children():
@@ -729,6 +743,7 @@ func _atk_greatsword(id: int) -> void:
 	await _w(0.9)
 	if _x(id): return
 	_tracking = 0.0
+	sonido.emit(&"corte", global_position)
 	_pose("gs_swing", 0.18)
 	_lunge = -global_basis.z * 4.0
 	await _w(0.12)
@@ -755,6 +770,7 @@ func _atk_axe(id: int) -> void:
 	fwd.y = 0.0
 	fwd = fwd.normalized()
 	var start := global_position + fwd * 3.2
+	sonido.emit(&"pisoton", global_position)
 	_melee_arc(global_position, 5.0, 0.4, 22.0)
 	_shake(0.4)
 	for k in 7:
@@ -784,6 +800,7 @@ func _atk_mace(id: int) -> void:
 		if _x(id): return
 		var p := global_position + (-global_basis.z) * 4.0
 		p.y = global_position.y
+		sonido.emit(&"pisoton", p)
 		_aoe(p, 3.6, 19.0)
 		FX.shockwave(fx_parent, p, 3.6, Color(1.0, 0.7, 0.3), 0.4)
 		FX.burst(fx_parent, p, false, 30, 1.2)
@@ -825,6 +842,7 @@ func _atk_hammer(id: int) -> void:
 		return
 	_free(ring)
 	_shake(0.7)
+	sonido.emit(&"trueno", global_position)
 	_aoe(global_position, 6.5, 30.0)
 	FX.shockwave(fx_parent, global_position, 6.5, Color(1.0, 0.45, 0.2), 0.5)
 	FX.burst(fx_parent, global_position, false, 70, 2.2)
@@ -880,6 +898,7 @@ func _spell_lightning(id: int) -> void:
 		var s: Vector3 = spots[i]
 		FX.spawn_bolt(fx_parent, s + Vector3(_rng.randf_range(-1, 1), 10.0, _rng.randf_range(-1, 1)), s, _rng, 0.3)
 		FX.scorch(fx_parent, s, 1.6, true)
+		sonido.emit(&"trueno", s)
 		_aoe(s, 2.2, 18.0, true)
 		_free(rings[i])
 		await _w(0.09)
@@ -893,6 +912,7 @@ func _spell_fire(id: int) -> void:
 	var m: ShaderMaterial = ring.material_override
 	m.set_shader_parameter("ring_width", 0.05)
 	m.set_shader_parameter("fill_alpha", 0.0)
+	sonido.emit(&"fuego", global_position)
 	var max_r := 16.0
 	var dur := 1.6
 	var t := 0.0
@@ -915,9 +935,7 @@ func _spell_fire(id: int) -> void:
 		if not hit and _valid_target():
 			var d := _flat(target.global_position, c)
 			if absf(d - r) < 1.0 and target.global_position.y < c.y + 1.8:
-				var before: float = float(target.get("hp")) if "hp" in target else 0.0
-				_hit(16.0, c, false, true)
-				hit = "hp" in target and float(target.get("hp")) < before
+				hit = _hit(16.0, c, false, true)
 	if is_instance_valid(ring):
 		ring.queue_free()
 
@@ -934,6 +952,7 @@ func _spell_magic(id: int) -> void:
 			_free(ring)
 			return
 		_free(ring)
+		sonido.emit(&"pulso", p)
 		_magic_pillar(p)
 		_aoe(p, 3.2, 22.0)
 		await _w(0.1)
@@ -976,6 +995,7 @@ func _start_phase2() -> void:
 	_pose("stagger", 0.25)
 	_shake(0.6)
 	var knee: Vector3 = (J["kn_l"] as Node3D).global_position
+	sonido.emit(&"fractura", knee)
 	FX.burst(fx_parent, knee, true, 120, 2.5)
 	LFX.puff(fx_parent, knee, Color(3.0, 1.5, 0.4, 1), 40, 0.3, 6.0, -5.0)
 	LFX.smoke(fx_parent, knee, 0.6)
@@ -992,6 +1012,7 @@ func _start_phase2() -> void:
 		cap.height = 2.6
 		cs.shape = cap
 		cs.position = Vector3(0, 1.3, 0)
+	sonido.emit(&"pisoton", global_position)
 	FX.shockwave(fx_parent, global_position, 9.0, Color(1.0, 0.3, 0.25), 0.6)
 	_shake(0.5)
 	await _w(0.6)
@@ -1044,6 +1065,7 @@ func _atk_double_slam(id: int) -> void:
 	if _x(id): return
 	var p := global_position + (-global_basis.z) * 2.5
 	p.y = global_position.y
+	sonido.emit(&"pisoton", p)
 	_aoe(p, 6.0, 24.0)
 	FX.shockwave(fx_parent, p, 6.0, Color(1.0, 0.35, 0.25), 0.5)
 	FX.burst(fx_parent, p, false, 50, 1.8)
@@ -1075,6 +1097,7 @@ func _atk_crawl_lunge(id: int) -> void:
 	_pose("crawl_slam", 0.12)
 	await _w(0.12)
 	if _x(id): return
+	sonido.emit(&"pisoton", global_position)
 	_aoe(global_position + (-global_basis.z) * 2.0, 4.5, 22.0)
 	FX.shockwave(fx_parent, global_position + (-global_basis.z) * 2.0, 4.5, Color(1.0, 0.35, 0.25), 0.45)
 	_shake(0.45)
@@ -1116,6 +1139,7 @@ func _falling_weapon(kind: String, p: Vector3) -> void:
 			ring.queue_free()
 		FX.burst(fx_parent, p, false, 24, 1.0)
 		LFX.puff(fx_parent, p + Vector3(0, 0.4, 0), Color(0.6, 2.0, 1.0, 1), 16, 0.2, 4.0, 0.0)
+		sonido.emit(&"blindaje", p)
 		_aoe(p, 2.1, 20.0)
 		_shake(0.2))
 	tw.tween_interval(0.8)
@@ -1132,6 +1156,7 @@ func _die() -> void:
 	_attack_id += 1
 	_kinematic = true
 	_lunge = Vector3.ZERO
+	sonido.emit(&"apagado", global_position)
 	defeated.emit()
 	_code_burst(global_position + Vector3(0, 3.0, 0), ["apagando...", "respaldo: 0%", "adiós, administrador"], Color(0.6, 0.6, 0.65))
 	_pose("dead", 1.2)
@@ -1171,17 +1196,20 @@ func _lead(t: float) -> Vector3:
 	return Vector3.ZERO
 
 
-func _hit(dmg: float, from: Vector3, electric := false, burn := false) -> void:
+func _hit(dmg: float, from: Vector3, electric := false, burn := false) -> bool:
 	if not _valid_target() or not target.has_method("take_damage"):
-		return
-	var before: float = float(target.get("hp")) if "hp" in target else 0.0
-	target.take_damage(dmg * damage_multiplier, from)
-	var landed: bool = "hp" in target and float(target.get("hp")) < before
-	if landed and target.has_method("apply_status"):
+		return false
+	# La señal de muerte puede borrar target durante take_damage.
+	var victim := target
+	var before: float = float(victim.get("hp")) if "hp" in victim else 0.0
+	victim.take_damage(dmg * damage_multiplier, from)
+	var landed := is_instance_valid(victim) and "hp" in victim and float(victim.get("hp")) < before
+	if landed and victim == target and _valid_target() and victim.has_method("apply_status"):
 		if electric and _rng.randf() < electrocute_chance:
-			target.apply_status("electrocutado", 2.0)
+			victim.apply_status("electrocutado", 2.0)
 		if burn:
-			target.apply_status("quemadura", 5.0)
+			victim.apply_status("quemadura", 5.0)
+	return landed
 
 
 func _melee_arc(center: Vector3, reach: float, dot_min: float, dmg: float, electric := false) -> void:
@@ -1194,8 +1222,9 @@ func _melee_arc(center: Vector3, reach: float, dot_min: float, dmg: float, elect
 	var fwd := -global_basis.z
 	fwd.y = 0.0
 	if to.length() < reach and (to.length() < 1.8 or fwd.normalized().dot(to.normalized()) > dot_min):
+		var impact := target.global_position + Vector3(0, 1.1, 0)
 		_hit(dmg, center, electric)
-		FX.burst(fx_parent, target.global_position + Vector3(0, 1.1, 0), true, 14, 0.6)
+		FX.burst(fx_parent, impact, true, 14, 0.6)
 		_shake(0.25)
 
 
@@ -1209,6 +1238,7 @@ func _aoe(center: Vector3, radius: float, dmg: float, electric := false) -> void
 
 ## Círculo de aviso que se llena en `time` segundos.
 func _warn(pos: Vector3, radius: float, color: Color, time: float) -> MeshInstance3D:
+	sonido.emit(&"aviso", pos)
 	var ring := FX.ground_ring(fx_parent, pos, radius, color, 2.2)
 	var m: ShaderMaterial = ring.material_override
 	var tw := ring.create_tween()

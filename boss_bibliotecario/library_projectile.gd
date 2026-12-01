@@ -6,6 +6,8 @@ extends Node3D
 ##   HOMING     flecha mágica que sale de una hoja y persigue al jugador.
 ## Si `burn` es true el golpe deja quemadura. Rodar (invulnerabilidad) la esquiva.
 
+const IMPACTO := preload("res://mundo/impacto.gd")
+
 const LFX := preload("library_fx.gd")
 
 enum Kind { BOOK, PATH_ARROW, HOMING }
@@ -288,13 +290,13 @@ func _valid_target() -> bool:
 
 
 func _hit() -> void:
-	var before: float = float(target.get("hp")) if "hp" in target else 0.0
-	if target.has_method("take_damage"):
-		target.take_damage(damage, global_position)
-	if burn and target.has_method("apply_status") and "hp" in target and float(target.get("hp")) < before:
-		target.apply_status("quemadura", 5.0)
-	if target.has_method("add_camera_shake"):
-		target.add_camera_shake(0.18)
+	var victima := target
+	var landed := IMPACTO.aplicar(victima, damage, global_position)
+	if IMPACTO.vivo(victima):
+		if landed and burn and victima.has_method("apply_status"):
+			victima.apply_status("quemadura", 5.0)
+		if victima.has_method("add_camera_shake"):
+			victima.add_camera_shake(0.18)
 	_finish(true)
 
 

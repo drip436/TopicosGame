@@ -23,6 +23,8 @@ extends CharacterBody3D
 
 signal died(enemy: Node)
 
+const IMPACTO := preload("res://mundo/impacto.gd")
+
 const MODELS := preload("enemy_models.gd")
 
 ## Modelos hechos en Blender (arte/blender/*.py → modelos/*.glb), con esqueleto y
@@ -981,7 +983,7 @@ func _process_attack(delta: float) -> void:
 					if d < float(a["reach"]) + float(_cfg["radius"]):
 						_hit_idx = 1
 						_damage_target(a)
-						if target.has_method("add_camera_shake"):
+						if IMPACTO.vivo(target) and target.has_method("add_camera_shake"):
 							target.add_camera_shake(0.35)
 				if _atk_t > wind + 0.25 and is_on_wall():
 					_crash()
@@ -1063,17 +1065,16 @@ func _aoe(a: Dictionary) -> void:
 
 
 func _damage_target(a: Dictionary) -> void:
-	if not target.has_method("take_damage"):
-		return
-	var before: float = float(target.get("hp")) if "hp" in target else 0.0
-	target.take_damage(float(a["dmg"]), global_position)
-	var landed: bool = "hp" in target and float(target.get("hp")) < before
+	var victima := target
+	var landed := IMPACTO.aplicar(victima, float(a["dmg"]), global_position)
 	_landed = _landed or landed
+	if not landed or not IMPACTO.vivo(victima):
+		return
 	var bu: float = a.get("buildup", 0.0)
-	if bu > 0.0 and target.has_method("add_buildup") and landed:
-		target.add_buildup("veneno", bu)
-	if landed and _rng.randf() < float(a.get("electric", 0.0)) and target.has_method("apply_status"):
-		target.apply_status("electrocutado", 1.6)
+	if bu > 0.0 and victima.has_method("add_buildup"):
+		victima.add_buildup("veneno", bu)
+	if _rng.randf() < float(a.get("electric", 0.0)) and victima.has_method("apply_status"):
+		victima.apply_status("electrocutado", 1.6)
 
 
 func _muzzle_pos() -> Vector3:
@@ -1310,9 +1311,8 @@ static func _strike_hit(parent: Node, pos: Vector3, radius: float, dmg: float, e
 		return
 	var to := tgt.global_position - pos
 	if absf(to.y) < 2.2 and Vector2(to.x, to.z).length() < radius and tgt.has_method("take_damage"):
-		var before: float = float(tgt.get("hp")) if "hp" in tgt else 0.0
-		tgt.take_damage(dmg, pos)
-		if electric > 0.0 and randf() < electric and "hp" in tgt and float(tgt.get("hp")) < before and tgt.has_method("apply_status"):
+		var landed := IMPACTO.aplicar(tgt, dmg, pos)
+		if landed and electric > 0.0 and IMPACTO.vivo(tgt) and randf() < electric and tgt.has_method("apply_status"):
 			tgt.apply_status("electrocutado", 1.6)
 
 

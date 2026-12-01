@@ -57,3 +57,7 @@ La idea es pegarle a la pierna y salir, no quedarse ahí.
 - `boss_admin.gd` / `BossAdmin.tscn`: jefe (modelo, poses, IA, ataques).
 - `compute_fight.gd` / `ComputeFight.tscn`: controlador (niebla, HUD, alarmas de fase 2, reintento).
 - Barra del punto débil: `set_boss_part()` en `boss_profesor/boss_hud.gd`.
+
+## Audio
+
+Los impactos de metal y percusión utilizan grabaciones de [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE), publicadas bajo CC0.
