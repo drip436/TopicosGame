@@ -748,6 +748,9 @@ const ACTIONS := {
 const ROLL := {"thigh_l": Vector3(115, 0, 0), "thigh_r": Vector3(115, 0, 0), "shin_l": Vector3(-140, 0, 0), "shin_r": Vector3(-140, 0, 0),
 	"spine": Vector3(-35, 0, 0), "chest": Vector3(-35, 0, 0), "head": Vector3(-35, 0, 0), "neck": Vector3(-10, 0, 0),
 	"arm_l": Vector3(70, 0, 60), "arm_r": Vector3(70, 0, 60), "fore_l": Vector3(110, 0, 0), "fore_r": Vector3(110, 0, 0)}
+## En el aire: rodillas recogidas y brazos algo abiertos para equilibrarse.
+const JUMP := {"thigh_l": Vector3(60, 0, 0), "shin_l": Vector3(-85, 0, 0), "thigh_r": Vector3(25, 0, 0), "shin_r": Vector3(-55, 0, 0),
+	"foot_l": Vector3(20, 0, 0), "foot_r": Vector3(15, 0, 0), "spine": Vector3(-6, 0, 0), "arm_l": Vector3(25, 0, 55), "fore_l": Vector3(35, 0, 0)}
 const STAGGER := {"chest": Vector3(18, 0, 6), "head": Vector3(20, 0, 0), "spine": Vector3(8, 0, 0), "arm_l": Vector3(-20, 0, 50), "arm_r": Vector3(-20, 0, 50), "fore_l": Vector3(40, 0, 0), "fore_r": Vector3(40, 0, 0)}
 const SHOCK := {"arm_l": Vector3(0, 0, 25), "arm_r": Vector3(0, 0, 25), "fore_l": Vector3(30, 0, 0), "fore_r": Vector3(30, 0, 0), "head": Vector3(15, 0, 0), "chest": Vector3(10, 0, 0)}
 const GRABBED := {"arm_l": Vector3(150, 0, 20), "arm_r": Vector3(150, 0, 20), "fore_l": Vector3(60, 0, 0), "fore_r": Vector3(60, 0, 0), "thigh_l": Vector3(30, 0, 0), "shin_l": Vector3(-40, 0, 0), "thigh_r": Vector3(-10, 0, 0), "shin_r": Vector3(-30, 0, 0), "head": Vector3(10, 0, 0)}
@@ -927,6 +930,9 @@ func animate(delta: float, st: Dictionary) -> void:
 		rot_x = -roll * TAU
 		hips_y -= 0.12 * tuck
 		lift = 0.3 * tuck
+	if st.get("air", false) and roll < 0.0:
+		target = _lerp_pose(target, JUMP, 0.85)
+		hips_y = 0.0
 	if st.get("stagger", false):
 		target = _lerp_pose(target, STAGGER, 0.8)
 	if st.get("shock", false):

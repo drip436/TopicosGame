@@ -6,7 +6,7 @@ extends Node
 const VIENTO := preload("res://mundo/sonidos/viento.wav")
 const LLUVIA := preload("res://mundo/sonidos/lluvia.wav")
 const ZUMBIDO := preload("res://mundo/sonidos/zumbido.wav")
-const TRUENO := preload("res://boss_computo/sonidos/trueno.wav")
+const TRUENOS := [preload("res://mundo/sonidos/trueno_lejano_1.wav"), preload("res://mundo/sonidos/trueno_lejano_2.wav")]
 const RAYO := preload("res://mundo/sonidos/rayo.wav")
 
 const VOL_VIENTO := -17.0
@@ -61,7 +61,7 @@ func _relampago(_direccion: Vector2) -> void:
 	if not is_inside_tree():
 		return
 	var cerca := _azar.randf() < 0.3
-	_trueno.stream = RAYO if cerca else TRUENO
+	_trueno.stream = RAYO if cerca else TRUENOS[_azar.randi() % TRUENOS.size()]
 	_trueno.volume_db = (-12.0 if cerca else -10.0) - (8.0 if clima and bool(clima.get("_covered")) else 0.0)
 	_trueno.pitch_scale = _azar.randf_range(0.7, 0.95)
 	_trueno.play()

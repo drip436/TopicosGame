@@ -56,6 +56,10 @@ func pasos(distancia: float, corriendo: bool) -> void:
 	_tocar(_botas, PASOS[_ultimo_paso], -9.0 if corriendo else -13.0)
 
 
+func aterrizar() -> void:
+	_tocar(_botas, PASOS[_azar.randi_range(0, PASOS.size() - 1)], -4.0, 0.8)
+
+
 func esquivar() -> void:
 	_tocar(_ropa, ESQUIVA, -7.0)
 

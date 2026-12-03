@@ -310,7 +310,7 @@ func _estado(v: VBoxContainer) -> void:
 func _controles(v: VBoxContainer) -> void:
 	v.add_child(E.titulo("CONTROLES", 30))
 	var cls: Dictionary = CLASSES.data(String(player.get("class_id"))) if player else CLASSES.data()
-	for c in [["WASD", "Moverse"], ["Shift", "Correr"], ["Espacio", "Rodar (esquivar)"], ["Clic izquierdo", "Atacar (repite para el combo)"],
+	for c in [["WASD", "Moverse"], ["Shift", "Correr"], ["Espacio", "Rodar (esquivar)"], ["Ctrl", "Saltar"], ["Clic izquierdo", "Atacar (repite para el combo)"],
 			["Clic derecho", "Habilidad de la clase"], ["Rueda / Tab", "Fijar objetivo"], ["R / F", "Beber café (curar)"],
 			["E", "Encender / descansar en hoguera · abrir cofres · recoger armas"], ["I", "Equipo (cambiar armas y armaduras)"], ["Q", "Cambiar hechizo / IA"], ["G", "Bebida energética (maná)"],
 			["0 – 4", "Equipar armadura de resistencia en la hoguera"], ["M", "Mapa del campus"], ["Esc", "Pausa"]]:

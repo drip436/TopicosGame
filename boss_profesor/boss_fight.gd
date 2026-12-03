@@ -238,7 +238,7 @@ func _bind_player(p: Node3D) -> void:
 		boss.target = player
 	if player.has_signal("died") and not player.died.is_connected(_on_player_died):
 		player.died.connect(_on_player_died)
-	var hint := "WASD mover · Shift correr · Espacio rodar\nClic izq. atacar · Ruedita / Tab fijar objetivo\nR beber café (curar) · E descansar en hoguera (guarda) · Esc pausa"
+	var hint := "WASD mover · Shift correr · Espacio rodar · Ctrl saltar\nClic izq. atacar · Ruedita / Tab fijar objetivo\nR beber café (curar) · E descansar en hoguera (guarda) · Esc pausa"
 	if player.has_method("get_class_name"):
 		var cls = preload("res://jugador/player_classes.gd").data(player.class_id)
 		hint = "Clase: %s\n%s\n%s" % [player.get_class_name(), cls["controls"], hint]

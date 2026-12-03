@@ -1,6 +1,6 @@
 extends RefCounted
 ## Efectos de sonido en el espacio para jefes, enemigos, hechizos y estados (rayo, fuego, veneno...).
-## Los sonidos salen de mundo/sonidos (generar_sonidos.py) y de las grabaciones de boss_computo/sonidos.
+## Los sonidos salen de mundo/sonidos (grabaciones reales mezcladas con mezclar_sonidos.py) y de boss_computo/sonidos.
 ## Uso:  const SFX := preload("res://mundo/sfx.gd")
 ##       SFX.tocar(self, &"rayo", global_position)
 ## Cada llamada crea una voz que se libera sola al terminar.
@@ -8,16 +8,16 @@ extends RefCounted
 const BANCO := {
 	&"rayo": preload("res://mundo/sonidos/rayo.wav"),
 	&"chispa": preload("res://mundo/sonidos/chispa.wav"),
-	&"trueno": preload("res://boss_computo/sonidos/trueno.wav"),
+	&"trueno": preload("res://mundo/sonidos/trueno_lejano_1.wav"),
 	&"fuego": preload("res://mundo/sonidos/fuego.wav"),
 	&"explosion": preload("res://mundo/sonidos/explosion.wav"),
 	&"veneno": preload("res://mundo/sonidos/veneno.wav"),
 	&"chapoteo": preload("res://mundo/sonidos/chapoteo.wav"),
 	&"golpe": preload("res://mundo/sonidos/golpe.wav"),
-	&"pisoton": preload("res://boss_computo/sonidos/pisoton.wav"),
+	&"pisoton": preload("res://mundo/sonidos/pisoton.wav"),
 	&"zarpazo": preload("res://mundo/sonidos/zarpazo.wav"),
-	&"corte": preload("res://boss_computo/sonidos/corte.wav"),
-	&"latigo": preload("res://boss_computo/sonidos/latigo.wav"),
+	&"corte": preload("res://mundo/sonidos/corte.wav"),
+	&"latigo": preload("res://mundo/sonidos/latigo.wav"),
 	&"disparo": preload("res://mundo/sonidos/disparo.wav"),
 	&"carga": preload("res://mundo/sonidos/carga.wav"),
 	&"pulso": preload("res://boss_computo/sonidos/pulso.wav"),

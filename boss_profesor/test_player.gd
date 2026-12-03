@@ -9,7 +9,7 @@ extends CharacterBody3D
 ##                                                       "quemadura" o "atrapado"
 ## Para dañar al jefe: jefe.take_damage(cantidad)  (está en el grupo "boss").
 ##
-## Controles: WASD mover · Shift correr · Espacio rodar · Clic izq. atacar
+## Controles: WASD mover · Shift correr · Espacio rodar · Ctrl saltar · Clic izq. atacar
 ##            Clic medio / Tab fijar objetivo · R beber café (curar) · E interactuar
 ##            (hogueras, guarda la partida) · Esc pausa
 ## Clases (jugador/player_classes.gd + jugador/class_kit.gd): Clic der. habilidad
@@ -20,6 +20,9 @@ signal health_changed(hp: float, max_hp: float)
 signal status_changed(effects: Array)
 signal interact_pressed
 
+## Salto con Ctrl: velocidad inicial (unos 1,3 m de alto) y estamina que gasta.
+const JUMP_SPEED := 8.0
+const JUMP_COST := 12.0
 ## Acumulación ("barra de afecto"): al llenarse a 100 se aplica el estado.
 const BUILDUP := {
 	"veneno": {"duration": 15.0, "decay": 5.0},
@@ -57,6 +60,8 @@ var _trauma := 0.0
 var _st_delay := 0.0
 
 var _roll_t := 0.0
+var _jump_pending := false
+var _jumping := false
 var _roll_dir := Vector3.ZERO
 var _attack_t := 0.0
 var _attack_hit := false
@@ -251,6 +256,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.keycode:
 			KEY_SPACE:
 				_try_roll()
+			KEY_CTRL:
+				_try_jump()
 			KEY_TAB:
 				_toggle_focus()
 			KEY_R, KEY_F:
@@ -342,7 +349,7 @@ func _busy() -> bool:
 
 func _try_roll() -> void:
 	var cost: float = _cfg["roll_cost"]
-	if is_dead or _roll_t > 0.0 or _stagger_t > 0.0 or stamina < cost * 0.9 or _stunned():
+	if is_dead or _jumping or _roll_t > 0.0 or _stagger_t > 0.0 or stamina < cost * 0.9 or _stunned():
 		return
 	_attack_t = 0.0
 	_cast_t = 0.0
@@ -353,6 +360,15 @@ func _try_roll() -> void:
 	_audio.esquivar()
 	_iframes = _cfg["roll_iframes"]
 	_use_stamina(cost)
+
+
+## Salto: se puede mover en el aire; corriendo llega más lejos. En el aire no se rueda.
+func _try_jump() -> void:
+	if _busy() or _jumping or _jump_pending or not is_on_floor() or stamina < JUMP_COST * 0.9:
+		return
+	_jump_pending = true
+	_audio.esquivar()
+	_use_stamina(JUMP_COST)
 
 
 func _try_attack() -> void:
@@ -564,7 +580,15 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= 25.0 * delta
 	else:
 		velocity.y = -0.5
+	if _jump_pending:
+		_jump_pending = false
+		if not is_dead:
+			velocity.y = JUMP_SPEED
+			_jumping = true
 	move_and_slide()
+	if _jumping and is_on_floor() and velocity.y <= 0.0:
+		_jumping = false
+		_audio.aterrizar()
 	var avance := get_position_delta()
 	_audio.pasos(Vector2(avance.x, avance.z).length() if caminando and is_on_floor() else 0.0, _running)
 	_visual.rotation.y = atan2(-_face_dir.x, -_face_dir.z)
@@ -892,6 +916,7 @@ func _rig_state() -> Dictionary:
 	if _roll_t > 0.0:
 		st["roll"] = 1.0 - _roll_t / float(_cfg["roll_time"])
 	st["stagger"] = _stagger_t > 0.0 and _roll_t <= 0.0
+	st["air"] = _jumping
 	st["shock"] = _status.has("electrocutado")
 	st["grabbed"] = _status.has("atrapado")
 	if _attack_t > 0.0 and _atk.has("anim"):
