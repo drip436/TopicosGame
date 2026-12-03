@@ -22,6 +22,7 @@ signal phase_changed(phase: int)
 signal defeated
 
 const IMPACTO := preload("res://mundo/impacto.gd")
+const SFX := preload("res://mundo/sfx.gd")
 
 const LFX := preload("res://boss_bibliotecario/library_fx.gd")
 const FX := preload("res://boss_profesor/boss_fx.gd")
@@ -153,6 +154,7 @@ func begin_intro() -> void:
 	await _w(1.3)
 	_pose("laugh", 0.3)
 	_jitter = 0.6
+	SFX.tocar(self, &"rugido", global_position + Vector3(0, 1.6, 0), -2.0, 1.25)
 	LFX.puff(fx_parent, global_position + Vector3(0, 1.0, 0), Color(0.4, 1.2, 0.2, 0.8), 40, 0.5, 3.0, 1.0)
 	await _w(1.6)
 	_jitter = 0.0
@@ -169,6 +171,8 @@ func take_damage(amount: float, _from_pos: Variant = null) -> void:
 		return
 	health -= amount
 	_flash = 1.0
+	if amount >= 2.0:
+		SFX.tocar(self, &"golpe", global_position + Vector3(0, 1.2, 0), -8.0)
 	damaged.emit(amount)
 	# Interrumpe sus experimentos
 	if _channeling:
@@ -178,6 +182,7 @@ func take_damage(amount: float, _from_pos: Variant = null) -> void:
 		state = State.FIGHT
 		_cooldown = 0.6
 		_pose("stagger", 0.15)
+		SFX.tocar(self, &"chapoteo", global_position + Vector3(0, 1.4, 0), -4.0)
 		LFX.puff(fx_parent, global_position + Vector3(0, 1.4, 0), Color(0.5, 1.4, 0.2, 0.9), 30, 0.25, 4.0, -5.0)
 	if phase == 1 and health <= max_health * phase2_threshold:
 		health = max_health * phase2_threshold
@@ -413,6 +418,7 @@ func _atk_flasks(id: int) -> void:
 func _atk_laser(id: int) -> void:
 	_tracking = 1.0
 	_pose("aim", 0.3)
+	SFX.tocar(self, &"carga", muzzle.global_position)
 	await _w(0.55)
 	for i in 4:
 		if _x(id) or not _valid_target(): return
@@ -431,10 +437,12 @@ func _atk_tube(id: int) -> void:
 		if _x(id): return
 		_tracking = 0.2
 		_pose("tube_swing", 0.1)
+		SFX.en(J["wr_r"] as Node3D, &"zarpazo")
 		_lunge = -global_basis.z * 5.0
 		await _w(0.1)
 		if _x(id): return
 		_melee(2.9, 0.2, 11.0, 5.0)
+		SFX.tocar(self, &"golpe", (J["wr_r"] as Node3D).global_position + (-global_basis.z) * 0.8)
 		LFX.puff(fx_parent, (J["wr_r"] as Node3D).global_position + (-global_basis.z) * 0.8, Color(0.6, 2.0, 0.4, 1), 12, 0.15, 3.0, 0.0)
 		await _w(0.3)
 	await _w(0.5)
@@ -448,6 +456,7 @@ func _atk_summon(id: int) -> void:
 	_pose("summon", 0.35)
 	await _w(0.5)
 	if _x(id): return
+	SFX.tocar(self, &"pulso", global_position + Vector3(0, 1.0, 0))
 	for i in 2:
 		var a := _rng.randf() * TAU
 		_spawn_minion(global_position + Vector3(cos(a), 0, sin(a)) * _rng.randf_range(2.5, 4.0))
@@ -462,6 +471,7 @@ func _atk_experiment(id: int) -> void:
 	_kinematic = true
 	_channeling = true
 	_pose("experiment", 0.4)
+	SFX.en(J["wr_l"] as Node3D, &"veneno")
 	var heal := max_health * 0.03
 	var t := 0.0
 	while t < 3.5:
@@ -476,6 +486,7 @@ func _atk_experiment(id: int) -> void:
 	health = minf(max_health * (1.0 if phase == 1 else phase2_threshold), health + heal)
 	health_changed.emit(health, max_health)
 	_pose("laugh", 0.3)
+	SFX.tocar(self, &"carga", global_position + Vector3(0, 1.5, 0))
 	LFX.puff(fx_parent, global_position + Vector3(0, 1.5, 0), Color(0.6, 2.0, 0.4, 1), 30, 0.3, 3.0, 1.0)
 	await _w(0.8)
 	_end(id, 0.6)
@@ -491,6 +502,7 @@ func _atk_horde(id: int) -> void:
 	if _x(id): return
 	_jitter = 0.0
 	_smoke(global_position, 2.5)
+	SFX.tocar(self, &"explosion", global_position, -5.0)
 	var n := _rng.randi_range(3, 4)
 	var c := target.global_position if _valid_target() else global_position
 	for i in n:
@@ -536,6 +548,7 @@ func _dash_away(id: int, dist: float) -> void:
 			best_score = score
 			best = p
 	_pose("dash", 0.12)
+	SFX.tocar(self, &"zarpazo", global_position + Vector3(0, 1.0, 0))
 	_kinematic = true
 	var start := global_position
 	var tw := create_tween()
@@ -544,6 +557,7 @@ func _dash_away(id: int, dist: float) -> void:
 	if _x(id): return
 	_kinematic = false
 	_smoke(global_position, 1.2)
+	SFX.tocar(self, &"golpe", global_position, -6.0)
 	_face_instant(target.global_position if _valid_target() else arena_center)
 
 
@@ -585,6 +599,7 @@ func _start_phase2() -> void:
 	_cyl(syringe, 0.008, 0.16, Vector3(0, -0.3, 0), _mat(Color(0.8, 0.8, 0.85), 0.2, 0.9), Vector3.ZERO, false)
 	await _w(1.0)
 	_shake(0.3)
+	SFX.en(J["head"] as Node3D, &"veneno")
 	LFX.puff(fx_parent, (J["head"] as Node3D).global_position, Color(0.5, 1.8, 0.3, 1), 30, 0.2, 3.0, 0.0)
 	await _w(0.6)
 	syringe.queue_free()
@@ -598,6 +613,7 @@ func _start_phase2() -> void:
 		await _w(0.45)
 		if state == State.DEAD: return
 		_shake(0.35)
+		SFX.tocar(self, &"grunido", global_position + Vector3(0, 2.0 + i * 0.4, 0), 0.0, 1.0 - i * 0.06)
 		LFX.puff(fx_parent, global_position + Vector3(0, 2.0 + i * 0.4, 0), Color(0.4, 1.5, 0.2, 0.9), 30, 0.4, 4.0, -3.0)
 		if i == 2:
 			for p in _mut_parts:
@@ -619,6 +635,8 @@ func _start_phase2() -> void:
 	_pose("roar", 0.3)
 	_set_eye(Color(0.5, 1.0, 0.2), 8.0)
 	_shake(0.7)
+	SFX.tocar(self, &"rugido", global_position + Vector3(0, 3.0, 0), 2.0, 0.85)
+	SFX.tocar(self, &"pisoton", global_position)
 	FX.shockwave(fx_parent, global_position, 10.0, Color(0.45, 1.0, 0.2), 0.7)
 	_aoe(global_position, 4.5, 12.0, 30.0)
 	move_speed = 3.0
@@ -654,10 +672,12 @@ func _atk_grab(id: int) -> void:
 	_grab_cd = _rng.randf_range(8.0, 11.0)
 	_tracking = 1.0
 	_pose("grab_wind", 0.4)
+	SFX.tocar(self, &"grunido", global_position + Vector3(0, 3.0, 0))
 	_flash_eye()
 	await _w(0.7)
 	if _x(id) or not _valid_target(): return
 	_pose("grab_dash", 0.12)
+	SFX.tocar(self, &"zarpazo", global_position + Vector3(0, 2.0, 0))
 	_tracking = 0.25
 	var t := 0.0
 	var caught := false
@@ -685,6 +705,7 @@ func _atk_grab(id: int) -> void:
 	_kinematic = true
 	_pose("hold", 0.2)
 	_shake(0.3)
+	SFX.en(target, &"golpe")
 	# Lo levanta
 	var hand: Node3D = J["wr_r"]
 	var t2 := 0.0
@@ -715,6 +736,7 @@ func _atk_grab(id: int) -> void:
 	land.y = global_position.y + 0.3
 	_pose("throw", 0.15)
 	_shake(0.3)
+	SFX.en(target, &"zarpazo")
 	var start := target.global_position
 	var fly := 0.0
 	var dur := clampf(start.distance_to(land) / 26.0, 0.2, 0.7)
@@ -730,6 +752,7 @@ func _atk_grab(id: int) -> void:
 			target.clear_status("atrapado")
 		target.global_position = land
 		_hit(18.0, wall, true)
+		SFX.tocar(self, &"pisoton", wall)
 		FX.burst(fx_parent, wall, false, 50, 1.6)
 		FX.burst(fx_parent, wall, true, 30, 1.0)
 		if _valid_target() and target.has_method("add_camera_shake"):
@@ -747,11 +770,14 @@ func _atk_smash(id: int) -> void:
 	if _x(id): return
 	_tracking = 0.0
 	_pose("smash", 0.12)
+	SFX.en(J["wr_r"] as Node3D, &"zarpazo")
 	await _w(0.12)
 	if _x(id): return
 	var p := global_position + (-global_basis.z) * 3.5
 	p.y = global_position.y
 	_aoe(p, 4.2, 20.0, 12.0)
+	SFX.tocar(self, &"pisoton", p)
+	SFX.tocar(self, &"veneno", p)
 	FX.shockwave(fx_parent, p, 4.2, Color(0.45, 1.0, 0.2), 0.45)
 	FX.burst(fx_parent, p, false, 40, 1.6)
 	LFX.puff(fx_parent, p + Vector3(0, 0.4, 0), Color(0.6, 2.0, 0.4, 1), 20, 0.3, 4.0, 1.0)
@@ -768,9 +794,11 @@ func _atk_sweep(id: int) -> void:
 	if _x(id): return
 	_tracking = 0.0
 	_pose("sweep", 0.15)
+	SFX.en(J["wr_r"] as Node3D, &"zarpazo")
 	await _w(0.12)
 	if _x(id): return
 	_melee(6.0, -0.4, 16.0, 8.0)
+	SFX.tocar(self, &"golpe", global_position + (-global_basis.z) * 3.0)
 	FX.shockwave(fx_parent, global_position, 6.0, Color(0.45, 1.0, 0.2), 0.35)
 	_shake(0.35)
 	await _w(0.9)
@@ -782,6 +810,7 @@ func _atk_beam(id: int) -> void:
 	_tracking = 1.0
 	_pose("aim", 0.35)
 	_flash_eye()
+	SFX.tocar(self, &"carga", muzzle.global_position, 2.0)
 	var warn := LFX.streak(Color(0.5, 1.0, 0.3), 30.0, 0.08, 1.0)
 	fx_parent.add_child(warn)
 	var t := 0.0
@@ -808,6 +837,7 @@ func _atk_beam(id: int) -> void:
 	beam.mesh = cm
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	fx_parent.add_child(beam)
+	SFX.tocar(self, &"rayo", muzzle.global_position, -2.0, 1.2)
 	var aim0 := (target.global_position - global_position) if _valid_target() else -global_basis.z
 	aim0.y = 0.0
 	var base_yaw := atan2(-aim0.x, -aim0.z)
@@ -841,6 +871,8 @@ func _atk_beam(id: int) -> void:
 		if tick <= 0.0:
 			tick = 0.12
 			LFX.puff(fx_parent, to, Color(1.0, 2.5, 0.6, 1), 6, 0.2, 2.5, 0.0)
+		if int(t / 0.36) != int((t - dt) / 0.36):
+			SFX.tocar(self, &"chispa", to)
 		if _valid_target():
 			var c := target.global_position + Vector3(0, 1.0, 0)
 			var ap := c - from
@@ -869,9 +901,11 @@ func _die() -> void:
 	defeated.emit()
 	_pose("kneel", 0.8)
 	_jitter = 0.5
+	SFX.tocar(self, &"rugido", global_position + Vector3(0, 2.0, 0), 0.0, 0.75)
 	LFX.puff(fx_parent, global_position + Vector3(0, 2.0, 0), Color(0.4, 1.3, 0.2, 0.9), 50, 0.5, 4.0, -2.0)
 	await _w(1.6)
 	_jitter = 0.0
+	SFX.tocar(self, &"muerte", global_position + Vector3(0, 1.0, 0))
 	var tw := create_tween()
 	tw.tween_property(model, "rotation_degrees:x", 82.0, 1.3).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(model, "position:y", 0.4, 1.3)
@@ -902,6 +936,7 @@ func _lob(kind: String, from: Vector3, to: Vector3, t: float) -> void:
 		_cyl(n, 0.085, 0.16, Vector3(0, -0.02, 0), m_poison, Vector3.ZERO, false)
 		_cyl(n, 0.035, 0.12, Vector3(0, 0.16, 0), _glass(), Vector3.ZERO, false)
 	var ring := _warn(to, 4.5 if big else 2.6, Color(0.45, 1.0, 0.2), t)
+	SFX.tocar(self, &"zarpazo", from, 0.0, 0.8 if big else 1.1)
 	var spin := Vector3(_rng.randf_range(-8, 8), _rng.randf_range(-4, 4), _rng.randf_range(-8, 8))
 	var g := 14.0
 	var tw := n.create_tween()
@@ -919,6 +954,7 @@ func _lob(kind: String, from: Vector3, to: Vector3, t: float) -> void:
 func _land(kind: String, p: Vector3) -> void:
 	var big := kind == "barril"
 	var r := 4.5 if big else 2.6
+	SFX.tocar(self, &"explosion" if big else &"chapoteo", p)
 	FX.shockwave(fx_parent, p, r, Color(0.45, 1.0, 0.2), 0.4)
 	LFX.puff(fx_parent, p + Vector3(0, 0.4, 0), Color(0.5, 1.6, 0.25, 0.9), 40 if big else 20, 0.5 if big else 0.3, 5.0, 1.5)
 	if big:
@@ -949,6 +985,7 @@ func _puddle(p: Vector3, r: float, dur: float) -> void:
 	tw.tween_property(mi, "scale", Vector3(0.05, 1, 0.05), 0.7)
 	tw.tween_callback(mi.queue_free)
 	_puddles.append({"node": mi, "pos": p, "r": r, "t": dur})
+	SFX.tocar(self, &"veneno", p)
 
 
 func _update_puddles(delta: float) -> void:
@@ -989,6 +1026,7 @@ func _spawn_minion(p: Vector3) -> void:
 	(minion_parent if minion_parent else fx_parent).add_child(e)
 	e._aggro()
 	_minions.append(e)
+	SFX.tocar(self, &"grunido", p, -4.0, 1.4)
 	LFX.puff(fx_parent, p + Vector3(0, 0.4, 0), Color(0.5, 1.5, 0.25, 0.9), 20, 0.3, 3.0, 1.0)
 
 
@@ -1006,6 +1044,7 @@ func _shoot_bolt(dmg: float, speed: float, size: float) -> void:
 	b.life = 2.5
 	fx_parent.add_child(b)
 	b.global_position = from
+	SFX.tocar(self, &"disparo", from)
 	LFX.puff(fx_parent, from, Color(1.0, 2.5, 0.6, 1), 6, 0.12, 2.0, 0.0)
 
 

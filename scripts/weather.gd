@@ -79,6 +79,11 @@ func _ready() -> void:
 		_amb_base = _env.ambient_light_energy
 		if _env.sky and _env.sky.sky_material is ShaderMaterial:
 			_sky_mat = _env.sky.sky_material
+	if not Engine.is_editor_hint():
+		var ambiente: Node = preload("res://mundo/ambiente_sonoro.gd").new()
+		ambiente.name = "AmbienteSonoro"
+		ambiente.clima = self
+		add_child(ambiente)
 
 
 func _process(delta: float) -> void:

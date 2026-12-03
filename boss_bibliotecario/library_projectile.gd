@@ -9,6 +9,7 @@ extends Node3D
 const IMPACTO := preload("res://mundo/impacto.gd")
 
 const LFX := preload("library_fx.gd")
+const SFX := preload("res://mundo/sfx.gd")
 
 enum Kind { BOOK, PATH_ARROW, HOMING }
 
@@ -58,6 +59,10 @@ func _ready() -> void:
 			_build_magic()
 	if kind == Kind.PATH_ARROW:
 		global_position = _path_point(path_s)
+	if kind == Kind.PATH_ARROW and burn:
+		SFX.tocar(self, &"fuego", global_position, -4.0)
+	elif kind != Kind.BOOK:
+		SFX.tocar(self, &"disparo", global_position)
 
 
 func _build_book() -> void:
@@ -307,11 +312,16 @@ func _finish(_hit_player: bool) -> void:
 		match kind:
 			Kind.BOOK:
 				LFX.paper_burst(parent, global_position, 8)
+				SFX.tocar(self, &"golpe", global_position, -4.0)
+				SFX.tocar(self, &"papeles", global_position)
 			Kind.PATH_ARROW:
 				if burn:
 					LFX.puff(parent, global_position, Color(3.0, 1.2, 0.3, 1), 18, 0.35, 3.0, 1.0)
+					SFX.tocar(self, &"explosion", global_position, -4.0)
 				else:
 					LFX.puff(parent, global_position, Color(0.9, 0.92, 0.95, 0.7), 8, 0.14, 1.6, -3.0)
+					SFX.tocar(self, &"golpe", global_position, -4.0)
 			_:
 				LFX.puff(parent, global_position, Color(1.2, 2.2, 3.0, 1), 16, 0.3, 2.5, 0.0)
+				SFX.tocar(self, &"pulso", global_position)
 	queue_free()

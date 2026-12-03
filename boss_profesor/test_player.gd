@@ -415,6 +415,7 @@ func take_damage(amount: float, from: Variant = null) -> void:
 		amount *= kit.resist("atrapado", "grab")
 	hp = maxf(0.0, hp - amount)
 	health_changed.emit(hp, max_hp)
+	_audio.herido(amount >= 15.0 or hp <= 0.0)
 	_m_body.emission_energy_multiplier = 2.0
 	for mesh in _live_meshes():
 		mesh.material_overlay = _m_body
@@ -600,6 +601,8 @@ func apply_status(effect: String, duration: float) -> void:
 	if randf() < kit.ignore_chance(effect):
 		return
 	duration *= kit.resist(effect, "dur")
+	if not _status.has(effect):
+		_audio.estado(effect)
 	_status[effect] = maxf(duration, float(_status.get(effect, 0.0)))
 	if effect == "electrocutado" or effect == "atrapado":
 		_roll_t = 0.0
@@ -658,6 +661,7 @@ func _update_statuses(delta: float) -> void:
 		if _poison_tick <= 0.0:
 			_poison_tick = 0.6
 			_status_damage(1.0 * kit.resist("veneno", "tick"))
+			_audio.estado("veneno", true)
 	if _status.has("ameba") and not is_dead:
 		_amoeba_tick -= delta
 		if _amoeba_tick <= 0.0:
@@ -675,6 +679,7 @@ func _update_statuses(delta: float) -> void:
 		if _burn_tick <= 0.0:
 			_burn_tick = 0.5
 			_status_damage(1.0 * kit.resist("quemadura", "tick"))
+			_audio.estado("quemadura", true)
 
 
 func _status_damage(amount: float) -> void:

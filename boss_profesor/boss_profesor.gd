@@ -16,6 +16,7 @@ signal phase_changed(phase: int)
 signal defeated
 
 const IMPACTO := preload("res://mundo/impacto.gd")
+const SFX := preload("res://mundo/sfx.gd")
 
 const FX := preload("boss_fx.gd")
 const STRIKE := preload("lightning_strike.gd")
@@ -156,9 +157,11 @@ func begin_intro(land_pos: Vector3) -> void:
 	ball_local = Vector3(0.5, 5.6, 0.2)
 	ball_k = 4.0
 	_set_eyes(Color(1.0, 0.45, 0.12), 4.0)
+	SFX.tocar(self, &"rugido", global_position + Vector3(0, 4.0, 0))
 	await _w(1.1)
 	if weather and weather.has_method("flash"):
 		weather.flash(Vector2(0, -1))
+	SFX.tocar(self, &"trueno", global_position)
 	_shake_target(0.25)
 	await _w(0.9)
 	ball_mode = "hang"
@@ -178,6 +181,7 @@ func begin_intro(land_pos: Vector3) -> void:
 	ball_k = 5.0
 	await _w(0.6)
 	FX.shockwave(fx_parent, global_position, 9.0, Color(0.8, 0.8, 0.8), 0.6)
+	SFX.tocar(self, &"rugido", global_position + Vector3(0, 4.0, 0))
 	_shake_target(0.35)
 	await _w(1.0)
 	ball_mode = "hang"
@@ -194,6 +198,8 @@ func take_damage(amount: float, _from: Variant = null) -> void:
 		return
 	health -= amount
 	_hit_flash = 1.0
+	if amount >= 5.0:
+		SFX.tocar(self, &"golpe", global_position + Vector3(0, 2.5, 0), -8.0, 1.2)
 	damaged.emit(amount)
 	if phase == 1 and health <= max_health * phase2_threshold:
 		health = max_health * phase2_threshold
@@ -398,6 +404,7 @@ func _atk_slam(id: int) -> void:
 	_tracking = 0.15
 	_lunge = -global_basis.z * 6.0
 	_pose("slam", 0.15)
+	SFX.tocar(self, &"zarpazo", ball_pos)
 	ball_mode = "world"
 	ball_world = global_transform * Vector3(0.35, BALL_R, -4.8)
 	ball_k = 30.0
@@ -428,6 +435,7 @@ func _atk_sweep(id: int) -> void:
 	if _cancelled(id): return
 	_tracking = 0.0
 	_pose("sweep", 0.15)
+	SFX.tocar(self, &"zarpazo", global_position)
 	ball_local = Vector3(4.7, 1.25, 0.0)
 	ball_k = 22.0
 	var spin_time := 1.25 * _s()
@@ -448,6 +456,7 @@ func _atk_sweep(id: int) -> void:
 			if spark_t <= 0.0:
 				spark_t = 0.12
 				FX.burst(fx_parent, ball_pos, true, 10, 0.6)
+				SFX.tocar(self, &"chispa", ball_pos, -4.0)
 	_spin_left = 0.0
 	ball_mode = "hang"
 	_pose("idle", 0.6)
@@ -477,6 +486,7 @@ func _atk_throw(id: int) -> void:
 	land.y = BALL_R
 	_face_instant(land)
 	_pose("throw", 0.12)
+	SFX.tocar(self, &"latigo", ball_pos)
 	ball_mode = "proj"
 	ball_world = land
 	ball_speed = 34.0
@@ -520,6 +530,7 @@ func _atk_leap(id: int) -> void:
 	land.y = 0.0
 	_face_instant(land)
 	_pose("air", 0.2)
+	SFX.tocar(self, &"zarpazo", global_position, 0.0, 0.8)
 	var T := 1.05 * _s()
 	_start_jump(land, T, 6.0)
 	await _w(T)
@@ -544,6 +555,7 @@ func _atk_storm(id: int) -> void:
 	_storm_cd = _rng.randf_range(9.0, 13.0)
 	_tracking = 0.4
 	_pose("roar", 0.5)
+	SFX.tocar(self, &"carga", global_position + Vector3(0, 5.0, 0))
 	ball_mode = "local"
 	ball_local = Vector3(0.4, 6.4, 0.0)
 	ball_k = 6.0
@@ -551,6 +563,8 @@ func _atk_storm(id: int) -> void:
 	if _cancelled(id): return
 	FX.spawn_bolt(fx_parent, ball_pos + Vector3(_rng.randf_range(-6, 6), 70, _rng.randf_range(-6, 6)), ball_pos, _rng, 0.35)
 	FX.burst(fx_parent, ball_pos, true, 60, 1.2)
+	SFX.tocar(self, &"rayo", ball_pos)
+	SFX.tocar(self, &"trueno", ball_pos)
 	if weather and weather.has_method("flash"):
 		weather.flash()
 	_shake_target(0.3)
@@ -585,11 +599,14 @@ func _start_phase2() -> void:
 	chain_len = CHAIN_REST
 	ball_mode = "hang"
 	_pose("kneel", 0.5)
+	SFX.tocar(self, &"grunido", global_position + Vector3(0, 3.0, 0))
 	await _w(1.4)
 	if state == State.DEAD: return
 	phase = 2
 	phase_changed.emit(2)
 	_pose("roar", 0.8)
+	SFX.tocar(self, &"rugido", global_position + Vector3(0, 4.0, 0))
+	SFX.tocar(self, &"carga", global_position + Vector3(0, 6.0, 0))
 	ball_mode = "local"
 	ball_local = Vector3(0.4, 6.4, 0.0)
 	ball_k = 3.5
@@ -598,6 +615,9 @@ func _start_phase2() -> void:
 	if state == State.DEAD: return
 	FX.spawn_bolt(fx_parent, ball_pos + Vector3(4, 75, -3), ball_pos, _rng, 0.6)
 	FX.burst(fx_parent, ball_pos, true, 120, 1.6)
+	SFX.tocar(self, &"rayo", ball_pos, 2.0)
+	SFX.tocar(self, &"trueno", ball_pos)
+	SFX.tocar(self, &"pulso", global_position)
 	if weather and weather.has_method("flash"):
 		weather.flash()
 	_shake_target(0.8)
@@ -630,9 +650,12 @@ func _die() -> void:
 	_pose("kneel", 0.6)
 	_set_electrified(false)
 	_set_eyes(Color(0.45, 0.75, 1.0), 1.0)
+	SFX.tocar(self, &"rugido", global_position + Vector3(0, 4.0, 0), -2.0, 0.8)
 	defeated.emit()
 	await _w(1.6)
 	_pose("dead", 1.4)
+	SFX.tocar(self, &"muerte", global_position)
+	SFX.tocar(self, &"pisoton", global_position, -3.0)
 	var tw := create_tween()
 	tw.tween_method(func(v): m_eye.emission_energy_multiplier = v, 1.0, 0.0, 2.0)
 
@@ -675,12 +698,16 @@ func _check_ball_hit(radius: float, dmg: float) -> void:
 	var c := target.global_position + Vector3(0, 0.9, 0)
 	if ball_pos.distance_to(c) < radius:
 		_hit_this_attack = true
+		SFX.tocar(self, &"golpe", ball_pos)
 		_hit_target(dmg, ball_pos, electrified)
 
 
 func _impact(pos: Vector3, radius: float, dmg: float, shake: float) -> void:
 	FX.shockwave(fx_parent, pos, radius * 1.3, Color(0.85, 0.82, 0.75) if not electrified else Color(0.5, 0.75, 1.0), 0.45)
 	FX.burst(fx_parent, pos + Vector3(0, 0.2, 0), false, 26, 1.0)
+	SFX.tocar(self, &"pisoton" if radius >= 2.5 else &"golpe", pos)
+	if electrified:
+		SFX.tocar(self, &"chispa", pos)
 	_shake_target(shake)
 	if dmg > 0.0 and _valid_target() and _flat_dist(target.global_position, pos) < radius:
 		if not _hit_this_attack:
@@ -690,6 +717,7 @@ func _impact(pos: Vector3, radius: float, dmg: float, shake: float) -> void:
 
 func _electric_wave(pos: Vector3, max_r: float, time: float, dmg: float) -> void:
 	FX.shockwave(fx_parent, pos, max_r, Color(0.5, 0.75, 1.0), time)
+	SFX.tocar(self, &"pulso", pos)
 	_waves.append({"pos": pos, "r": 0.0, "max": max_r, "speed": max_r / time, "dmg": dmg, "hit": false})
 
 
@@ -716,6 +744,7 @@ func _spawn_strike(pos: Vector3, delay: float, radius: float, dmg: float) -> voi
 	s.set("weather", weather)
 	s.position = pos
 	fx_parent.add_child(s)
+	SFX.tocar(self, &"aviso", pos)
 
 
 func _shake_target(amount: float) -> void:

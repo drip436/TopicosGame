@@ -22,6 +22,7 @@ const PROJ := preload("library_projectile.gd")
 const LFX := preload("library_fx.gd")
 const FX := preload("res://boss_profesor/boss_fx.gd")
 const BOSS_SKIN := preload("res://boss_profesor/boss_skin.gd")
+const SFX := preload("res://mundo/sfx.gd")
 ## Modelo de Blender (arte/blender/jefe_bibliofilo.py). Si no existe se usan las primitivas.
 const SKIN_PATH := "res://modelos/jefes/bibliofilo.glb"
 
@@ -135,6 +136,8 @@ func begin_intro() -> void:
 	_pose("scream", 0.35)
 	_set_eyes(Color(1.0, 0.3, 0.1), 5.0)
 	_shake(0.35)
+	SFX.tocar(self, &"rugido", global_position + Vector3(0, 3.0, 0))
+	SFX.tocar(self, &"papeles", global_position + Vector3(0, 3.0, 0))
 	FX.shockwave(fx_parent, global_position, 8.0, Color(0.9, 0.9, 0.85), 0.6)
 	LFX.paper_burst(fx_parent, global_position + Vector3(0, 3.0, 0), 30)
 	await _w(1.4)
@@ -152,6 +155,8 @@ func take_damage(amount: float, _from_pos: Variant = null) -> void:
 	health -= amount
 	_flash = 1.0
 	damaged.emit(amount)
+	if amount >= 3.0:
+		SFX.tocar(self, &"golpe", global_position + Vector3(0, 2.0, 0), -8.0)
 	if phase == 1 and health <= max_health * phase2_threshold:
 		health = max_health * phase2_threshold
 		health_changed.emit(health, max_health)
@@ -318,6 +323,7 @@ func _atk_scratch(id: int) -> void:
 		_tracking = 0.25
 		_lunge = -global_basis.z * 7.0
 		_pose("scratch_" + side, 0.1)
+		SFX.tocar(self, &"zarpazo", global_position + Vector3(0, 2.0, 0))
 		await _w(0.1)
 		if _x(id): return
 		_melee(2.9, 7.0, 0.2)
@@ -333,9 +339,11 @@ func _atk_grab(id: int) -> void:
 	_tracking = 1.0
 	_pose("grab_wind", 0.4)
 	_set_eyes(Color(1.0, 0.2, 0.1), 6.0)
+	SFX.tocar(self, &"grunido", global_position + Vector3(0, 3.0, 0))
 	await _w(0.7 * _sp())
 	if _x(id) or not _valid_target(): return
 	_pose("grab_dash", 0.12)
+	SFX.tocar(self, &"zarpazo", global_position + Vector3(0, 2.0, 0))
 	_tracking = 0.15
 	var dir := target.global_position - global_position
 	dir.y = 0.0
@@ -365,12 +373,14 @@ func _atk_grab(id: int) -> void:
 	_kinematic = true
 	_pose("hold", 0.15)
 	_shake(0.3)
+	SFX.en(target, &"golpe")
 	for i in 5:
 		if _x(id) or not _valid_target(): break
 		target.global_position = global_position - global_basis.z * 1.3
 		_pose("scratch_l" if i % 2 == 0 else "scratch_r", 0.08)
 		var impact := target.global_position + Vector3(0, 1.2, 0)
 		_hit(3.0, global_position, true)
+		SFX.tocar(self, &"corte", impact)
 		LFX.puff(fx_parent, impact, Color(0.6, 0.05, 0.03, 0.9), 10, 0.2, 2.0, -5.0)
 		await _w(0.3)
 		_pose("hold", 0.08)
@@ -381,6 +391,7 @@ func _atk_grab(id: int) -> void:
 		if target.has_method("clear_status"):
 			target.clear_status("atrapado")
 		_hit(6.0, global_position, true)
+		SFX.en(target, &"pisoton")
 	_kinematic = false
 	await _w(1.0 * _sp())
 	_end(id, 0.8)
@@ -407,6 +418,7 @@ func _atk_board(id: int) -> void:
 	_pose("write", 0.25)
 	_scribble = 1.0
 	var fire := phase == 2
+	SFX.tocar(self, &"carga", global_position + Vector3(0, 2.9, 0) - global_basis.z * 0.9)
 	var f := _make_formula(b, fire)
 	var label: Label3D = b["label"]
 	label.modulate = Color(1.0, 0.55, 0.2) if fire else Color(0.92, 0.94, 0.9)
@@ -429,6 +441,7 @@ func _atk_board(id: int) -> void:
 	_pose("scream", 0.2)
 	_kinematic = false
 	label.modulate = Color(2.2, 1.0, 0.35) if fire else Color(1.6, 1.8, 2.0)
+	SFX.tocar(self, &"fuego" if fire else &"pulso", label.global_position)
 	await _w(0.25)
 	if _x(id): return
 	# Flechas siguiendo la curva
@@ -473,6 +486,7 @@ func _atk_books(id: int) -> void:
 # ---- Lluvia de libros (círculos en el suelo)
 func _atk_rain(id: int) -> void:
 	_pose("scream", 0.35)
+	SFX.tocar(self, &"grunido", global_position + Vector3(0, 3.0, 0))
 	await _w(0.4)
 	if _x(id) or not _valid_target(): return
 	var spots: Array[Vector3] = []
@@ -485,8 +499,10 @@ func _atk_rain(id: int) -> void:
 		p = _clamp(p)
 		spots.append(p)
 		rings.append(FX.ground_ring(fx_parent, p, 1.5, Color(1.0, 0.75, 0.3), 2.0))
+	SFX.en(target, &"aviso")
 	await _w(1.05)
 	for p in spots:
+		SFX.tocar(self, &"papeles", p + Vector3(0, 8.0, 0))
 		for k in 3:
 			var b := PROJ.new()
 			b.kind = PROJ.Kind.BOOK
@@ -513,6 +529,7 @@ func _atk_papers(id: int) -> void:
 	_pose("head_pain", 0.3)
 	_pain = 1.0
 	_set_eyes(Color(1.0, 0.25, 0.08), 7.0)
+	SFX.tocar(self, &"carga", global_position + Vector3(0, 3.0, 0))
 	var tw := create_tween()
 	tw.tween_property(m_paper, "emission_energy_multiplier", 4.0, 0.8)
 	await _w(0.9)
@@ -556,6 +573,7 @@ func _start_phase2() -> void:
 	_scribble = 0.0
 	_pose("head_pain", 0.4)
 	_pain = 1.0
+	SFX.tocar(self, &"grunido", global_position + Vector3(0, 3.0, 0))
 	await _w(1.8)
 	if state == State.DEAD: return
 	_pain = 0.0
@@ -564,6 +582,9 @@ func _start_phase2() -> void:
 	_shake(0.7)
 	phase = 2
 	phase_changed.emit(2)
+	SFX.tocar(self, &"rugido", global_position + Vector3(0, 3.2, 0), 2.0, 0.85)
+	SFX.tocar(self, &"explosion", global_position)
+	SFX.tocar(self, &"papeles", global_position + Vector3(0, 3.2, 0))
 	FX.shockwave(fx_parent, global_position, 12.0, Color(1.0, 0.5, 0.15), 0.7)
 	LFX.paper_burst(fx_parent, global_position + Vector3(0, 3.2, 0), 40)
 	if _valid_target() and _flat(target.global_position, global_position) < 6.0:
@@ -590,11 +611,14 @@ func _die() -> void:
 	_scribble = 0.0
 	_pain = 0.0
 	_pose("kneel", 0.7)
+	SFX.tocar(self, &"rugido", global_position + Vector3(0, 3.0, 0), -2.0, 0.75)
+	SFX.tocar(self, &"muerte", global_position + Vector3(0, 2.0, 0))
 	defeated.emit()
 	for p in papers:
 		var tw := create_tween()
 		tw.tween_property(p, "global_position", p.global_position * Vector3(1, 0, 1) + Vector3(0, 0.05, 0), 1.6).set_trans(Tween.TRANS_BOUNCE)
 	await _w(1.6)
+	SFX.tocar(self, &"pisoton", global_position)
 	var tw2 := create_tween()
 	tw2.tween_property(model, "rotation_degrees:x", 82.0, 1.2).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	tw2.parallel().tween_property(model, "position:y", 0.35, 1.2)
@@ -768,6 +792,7 @@ func _melee(reach: float, dmg: float, shake: float) -> void:
 	if to.length() < reach and (-global_basis.z).dot(to.normalized()) > 0.25:
 		var impact := target.global_position + Vector3(0, 1.2, 0)
 		_hit(dmg, global_position, false)
+		SFX.tocar(self, &"golpe", impact)
 		LFX.puff(fx_parent, impact, Color(0.6, 0.05, 0.03, 0.9), 10, 0.2, 2.0, -5.0)
 		_shake(shake)
 
@@ -783,6 +808,7 @@ func _throw_book(from: Vector3, to: Vector3, t: float, g: float) -> void:
 	b.velocity = (to - from) / t + Vector3(0, 0.5 * g * t, 0)
 	b.position = from
 	fx_parent.add_child(b)
+	SFX.tocar(self, &"zarpazo", from)
 
 
 func _book_color() -> Color:

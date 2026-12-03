@@ -3,6 +3,7 @@ extends Node3D
 ## Daña a todo lo que esté en el grupo "player" dentro de `radius`.
 
 const IMPACTO := preload("res://mundo/impacto.gd")
+const SFX := preload("res://mundo/sfx.gd")
 
 const FX := preload("boss_fx.gd")
 
@@ -43,6 +44,8 @@ func _strike() -> void:
 	var top := ground + Vector3(_rng.randf_range(-12, 12), 70, _rng.randf_range(-12, 12))
 	var holder := get_parent()
 	FX.spawn_bolt(holder, top, ground, _rng, 0.4)
+	SFX.tocar(self, &"rayo", ground)
+	SFX.tocar(self, &"trueno", ground, -4.0)
 	FX.scorch(holder, ground, radius * 1.1, true)
 	FX.burst(holder, ground + Vector3(0, 0.3, 0), true, 60, 1.2)
 	FX.shockwave(holder, ground, radius * 1.6, Color(0.5, 0.75, 1.0), 0.35)

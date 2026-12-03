@@ -7,6 +7,8 @@ extends Node3D
 ## solo se renueva la duración.
 
 const LFX := preload("res://boss_bibliotecario/library_fx.gd")
+const SFX := preload("res://mundo/sfx.gd")
+const SONIDO := {"quemadura": &"fuego", "electrocutado": &"chispa", "veneno": &"veneno"}
 const EFECTOS := {
 	"quemadura": {"dps": 7.0, "dur": 4.0, "color": Color(2.6, 0.9, 0.2, 1)},
 	"electrocutado": {"dps": 5.0, "dur": 3.0, "color": Color(0.8, 1.6, 3.0, 1)},
@@ -16,6 +18,8 @@ const EFECTOS := {
 var effect := ""
 var _left := 0.0
 var _tick := 0.0
+var _snd := 0.0
+var _primero := true
 
 
 static func apply(target: Node, efecto: String) -> void:
@@ -41,6 +45,7 @@ func _physics_process(delta: float) -> void:
 	if _left <= 0.0:
 		queue_free()
 		return
+	_snd -= delta
 	_tick -= delta
 	if _tick > 0.0:
 		return
@@ -52,5 +57,9 @@ func _physics_process(delta: float) -> void:
 		h = float(cfg.get("height", 1.8)) * 0.6
 	var pos: Vector3 = (t as Node3D).global_position + Vector3(0, h, 0)
 	var fx := t.get_parent() if t.get_parent() else t
+	if _primero or _snd <= 0.0:
+		SFX.tocar(t, SONIDO[effect], pos, 0.0 if _primero else -8.0)
+		_primero = false
+		_snd = 1.5
 	LFX.puff(fx, pos, e["color"], 8, 0.12, 1.6, 1.5 if effect == "quemadura" else 0.0)
 	t.take_damage(float(e["dps"]) * 0.5)

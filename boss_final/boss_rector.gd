@@ -33,6 +33,7 @@ const SKIN_PATH := "res://modelos/jefes/rector.glb"
 const SKIN_F2_PATH := "res://modelos/jefes/rector_sin_toga.glb"
 const BOLT := preload("res://mundo/enemy_bolt.gd")
 const ENEMY := preload("res://mundo/enemy.gd")
+const SFX := preload("res://mundo/sfx.gd")
 
 enum State { DORMANT, TALK, INTRO, FIGHT, BUSY, TRANSITION, DEAD }
 
@@ -186,6 +187,8 @@ func begin_fight() -> void:
 	sword_sheathed.visible = false
 	sword_hand.visible = true
 	FX.burst(fx_parent, sword_hand.global_position, true, 20, 0.6)
+	SFX.en(sword_hand, &"corte")
+	SFX.en(self, &"rugido", -4.0, 0.85)
 	_pose("salute", 0.3)
 	await _w(0.8)
 	_pose("guard", 0.35)
@@ -202,6 +205,8 @@ func take_damage(amount: float, _from_pos: Variant = null) -> void:
 	health -= amount
 	_flash = 1.0
 	damaged.emit(amount)
+	if amount >= 4.0:
+		SFX.tocar(self, &"golpe", global_position + Vector3(0, 1.2, 0), -8.0, 1.1)
 	if health <= 0.0:
 		health = 0.0
 		health_changed.emit(health, max_health)
@@ -414,6 +419,7 @@ func _atk_combo(id: int) -> void:
 		_tracking = 0.3
 		_lunge = -global_basis.z * 7.0
 		_pose("slash_" + side, 0.08)
+		SFX.en(sword_hand, &"zarpazo")
 		await _w(0.06)
 		if _x(id): return
 		_melee(3.0, 0.1, 11.0)
@@ -432,6 +438,7 @@ func _atk_lunge(id: int) -> void:
 	if _x(id): return
 	_tracking = 0.15
 	_pose("thrust", 0.08)
+	SFX.en(sword_hand, &"zarpazo", 0.0, 0.8)
 	var t := 0.0
 	while t < 0.35:
 		await get_tree().physics_frame
@@ -441,6 +448,7 @@ func _atk_lunge(id: int) -> void:
 		if _valid_target() and _flat(target.global_position, global_position) < 2.2:
 			break
 	_lunge = Vector3.ZERO
+	SFX.en(sword_hand, &"corte")
 	_melee(3.0, 0.3, 16.0)
 	_trail_fx()
 	await _w(0.5)
@@ -454,6 +462,7 @@ func _atk_spin(id: int) -> void:
 	await _w(0.35 * _sp())
 	if _x(id): return
 	_pose("spin", 0.08)
+	SFX.en(sword_hand, &"zarpazo", 0.0, 0.85)
 	var t0 := rotation.y
 	var tw := create_tween()
 	tw.tween_method(func(v: float): rotation.y = t0 + v, 0.0, TAU, 0.35)
@@ -461,6 +470,7 @@ func _atk_spin(id: int) -> void:
 	if _x(id): return
 	_melee(3.6, -1.0, 15.0)
 	FX.shockwave(fx_parent, global_position, 3.6, _blade_color(), 0.3)
+	SFX.tocar(self, &"corte", global_position + Vector3(0, 1.0, 0))
 	await _w(0.5)
 	_end(id, 0.6)
 
@@ -470,6 +480,7 @@ func _atk_dodge(id: int) -> void:
 	var side := global_basis.x * (1.0 if _rng.randf() < 0.5 else -1.0)
 	_pose("dodge", 0.08)
 	_afterimage()
+	SFX.en(self, &"zarpazo", -4.0, 1.3)
 	_lunge = side * 13.0 + global_basis.z * 3.0
 	await _w(0.25)
 	if _x(id): return
@@ -480,6 +491,7 @@ func _atk_dodge(id: int) -> void:
 		if _x(id): return
 		_lunge = -global_basis.z * 9.0
 		_pose("slash_a", 0.07)
+		SFX.en(sword_hand, &"zarpazo")
 		await _w(0.06)
 		if _x(id): return
 		_melee(3.2, 0.1, 14.0)
@@ -500,6 +512,7 @@ func _atk_revolver(id: int) -> void:
 	await _w(0.25)
 	if _x(id): return
 	_set_gun(true)
+	SFX.en(revolver_hand, &"aviso")
 	_pose("gun_aim", 0.18)
 	await _w(0.45)
 	var shots := 6 if phase == 2 else _rng.randi_range(3, 4)
@@ -535,6 +548,7 @@ func _shoot() -> void:
 	b.life = 2.0
 	fx_parent.add_child(b)
 	b.global_position = from
+	SFX.tocar(self, &"disparo", from)
 	LFX.puff(fx_parent, from, Color(3.0, 2.2, 0.8, 1), 8, 0.12, 3.0, 0.0)
 	_shake(0.06)
 
@@ -560,6 +574,7 @@ func _atk_nova(id: int) -> void:
 	_tracking = 0.0
 	_pose("cast_up", 0.25)
 	_code(["nova(radio=7)"], Color(0.8, 0.5, 1.0))
+	SFX.en(self, &"carga")
 	var ring := _warn(global_position, 7.0, Color(0.8, 0.45, 1.0), 0.75)
 	await _w(0.75)
 	if _x(id):
@@ -568,6 +583,7 @@ func _atk_nova(id: int) -> void:
 	_pose("cast_slam", 0.08)
 	_free(ring)
 	FX.shockwave(fx_parent, global_position, 7.0, Color(0.8, 0.45, 1.0), 0.45)
+	SFX.tocar(self, &"pulso", global_position + Vector3(0, 0.5, 0), 2.0)
 	LFX.puff(fx_parent, global_position + Vector3(0, 0.5, 0), Color(1.8, 1.0, 3.0, 1), 50, 0.3, 7.0, 0.0)
 	_aoe(global_position, 7.0, 18.0)
 	_shake(0.4)
@@ -579,6 +595,7 @@ func _spell_circles(id: int) -> void:
 	_tracking = 0.6
 	_pose("cast_point", 0.25)
 	_code(["for c in range(3): circulo(jugador)"], Color(0.8, 0.5, 1.0))
+	SFX.en(sword_hand, &"carga")
 	for i in (3 if phase == 1 else 5):
 		if _x(id) or not _valid_target():
 			return
@@ -588,6 +605,7 @@ func _spell_circles(id: int) -> void:
 		_free(ring)
 		if _x(id): return
 		_pillar(p, Color(0.8, 0.45, 1.0))
+		SFX.tocar(self, &"pulso", p)
 		_aoe(p, 3.0, 18.0)
 
 
@@ -595,10 +613,13 @@ func _spell_fire_ring(id: int) -> void:
 	_tracking = 0.0
 	_pose("cast_up", 0.3)
 	_code(["fuego.anillo(expandir=true)"], Color(1.0, 0.55, 0.2))
+	SFX.en(self, &"carga", 0.0, 0.8)
 	await _w(0.5)
 	if _x(id): return
 	_pose("cast_slam", 0.08)
 	var c := global_position
+	SFX.tocar(self, &"explosion", c)
+	SFX.tocar(self, &"fuego", c, 2.0)
 	var ring := FX.ground_ring(fx_parent, c, 1.0, Color(1.0, 0.45, 0.1), 3.5)
 	var m: ShaderMaterial = ring.material_override
 	m.set_shader_parameter("ring_width", 0.05)
@@ -624,6 +645,8 @@ func _spell_fire_ring(id: int) -> void:
 			var d := _flat(target.global_position, c)
 			if absf(d - r) < 1.0 and target.global_position.y < c.y + 1.8:
 				hit = _hit(14.0, c, false, true)
+				if hit:
+					SFX.tocar(self, &"fuego", target.global_position + Vector3(0, 1.0, 0), -2.0, 1.2)
 	if is_instance_valid(ring):
 		ring.queue_free()
 
@@ -639,6 +662,7 @@ func _start_phase2() -> void:
 	_lunge = Vector3.ZERO
 	_set_gun(false)
 	_pose("kneel", 0.5)
+	SFX.en(self, &"grunido", 0.0, 0.8)
 	said.emit("Nada mal… pero tu residencia apenas comienza.", 3.5)
 	await _w(1.8)
 	_pose("rise", 0.6)
@@ -658,6 +682,8 @@ func _start_phase2() -> void:
 	m_circuit.emission_energy_multiplier = 3.0
 	m_eye.emission_energy_multiplier = 5.0
 	_pose("roar", 0.3)
+	SFX.tocar(self, &"rugido", global_position + Vector3(0, 1.5, 0), 2.0, 0.85)
+	SFX.tocar(self, &"explosion", global_position)
 	said.emit("Ahora sí… defiende tu tesis.", 3.0)
 	FX.shockwave(fx_parent, global_position, 12.0, Color(1.0, 0.2, 0.1), 0.8)
 	FX.burst(fx_parent, global_position + Vector3(0, 1.5, 0), true, 80, 1.8)
@@ -699,6 +725,7 @@ func _shed_robe() -> void:
 		_skin.set_visible(false)
 		_skin2.set_visible(true)
 	LFX.puff(fx_parent, global_position + Vector3(0, 1.4, 0), Color(0.2, 0.2, 0.25, 0.8), 30, 0.4, 3.0, -2.0)
+	SFX.tocar(self, &"latigo", global_position + Vector3(0, 1.4, 0))
 
 
 ## Corte de fuego o de electricidad: una onda que viaja por el suelo.
@@ -707,6 +734,7 @@ func _atk_wave(id: int, element: String) -> void:
 	_pose("wave_wind", 0.25)
 	var col := Color(1.0, 0.4, 0.1) if element == "fuego" else Color(0.5, 0.85, 1.0)
 	m_blade.emission = col
+	SFX.en(sword_hand, &"fuego" if element == "fuego" else &"chispa")
 	await _w(0.5)
 	if _x(id): return
 	var n := 1 if _rng.randf() < 0.6 else 2
@@ -736,6 +764,8 @@ func _wave(element: String, col: Color) -> void:
 	w.global_position = global_position + dir * 1.5 + Vector3(0, 0.7, 0)
 	w.look_at(w.global_position + dir, Vector3.UP)
 	var mat := LFX.emissive(col, 4.0, 0.85)
+	SFX.tocar(self, &"zarpazo", w.global_position)
+	SFX.tocar(self, &"fuego" if element == "fuego" else &"rayo", w.global_position, -2.0)
 	for k in 7:
 		var a := deg_to_rad(-60.0 + k * 20.0)
 		var seg := MeshInstance3D.new()
@@ -771,8 +801,10 @@ func _wave(element: String, col: Color) -> void:
 				hit[0] = true
 				if element == "fuego":
 					_hit(16.0, p, false, true)
+					SFX.tocar(self, &"explosion", p)
 				else:
-					_hit(16.0, p, true, false), 0.0, 1.0, 1.1)
+					_hit(16.0, p, true, false)
+					SFX.tocar(self, &"chispa", p, 4.0), 0.0, 1.0, 1.1)
 	tw.tween_property(w, "scale", Vector3.ONE * 0.01, 0.15)
 	tw.tween_callback(w.queue_free)
 
@@ -783,6 +815,7 @@ func _atk_arrow_rain(id: int) -> void:
 	_tracking = 0.5
 	_pose("cast_up", 0.3)
 	_code(["flechas = Arco.new().lluvia(30)"], Color(1.0, 0.85, 0.4))
+	SFX.en(self, &"carga")
 	if not _valid_target():
 		_end(id, 0.5)
 		return
@@ -794,6 +827,7 @@ func _atk_arrow_rain(id: int) -> void:
 		_free(ring)
 		return
 	_pose("cast_slam", 0.1)
+	SFX.tocar(self, &"latigo", c + Vector3(0, 6.0, 0))
 	for i in 30:
 		var a := _rng.randf() * TAU
 		var p := c + Vector3(cos(a), 0, sin(a)) * sqrt(_rng.randf()) * r
@@ -835,6 +869,7 @@ func _falling_arrow(p: Vector3) -> void:
 	tw.tween_property(n, "global_position", p + Vector3(0, 0.4, 0), 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
 		LFX.puff(fx_parent, p + Vector3(0, 0.1, 0), Color(2.0, 1.6, 0.8, 1), 4, 0.1, 1.5, -4.0)
+		SFX.tocar(self, &"golpe", p, -6.0, 1.3)
 		if _valid_target() and _flat(target.global_position, p) < 1.0:
 			_hit(7.0, p, false, false))
 	tw.tween_interval(1.2)
@@ -849,6 +884,7 @@ func _atk_code(id: int) -> void:
 	_pose("cast_point", 0.25)
 	if _rng.randf() < 0.6:
 		_code(["for i in range(5):", "    espada[i] = Espada.compilar()", "    espada[i].lanzar(jugador)"], Color(1.0, 0.3, 0.25))
+		SFX.en(self, &"carga", 0.0, 1.1)
 		var swords: Array = []
 		for i in 5:
 			var s := _spectral_sword()
@@ -866,6 +902,7 @@ func _atk_code(id: int) -> void:
 				s.queue_free()
 	else:
 		_code(["hechizo = Hechizo.aleatorio()", "hechizo.lanzar()"], Color(0.8, 0.5, 1.0))
+		SFX.en(self, &"carga")
 		await _w(0.4)
 		if _x(id): return
 		if _rng.randf() < 0.5:
@@ -907,6 +944,7 @@ func _launch_sword(s: Node3D, to: Vector3) -> void:
 		return
 	s.set_meta("launched", true)
 	var from := s.global_position
+	SFX.tocar(self, &"disparo", from, 0.0, 0.8)
 	var dir := (to - from).normalized()
 	var end := from + dir * 30.0
 	s.look_at_from_position(from, to, Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT)
@@ -919,7 +957,8 @@ func _launch_sword(s: Node3D, to: Vector3) -> void:
 		var p := from.lerp(end, t)
 		s.global_position = p
 		if not hit[0] and _valid_target() and p.distance_to(target.global_position + Vector3(0, 1.0, 0)) < 1.0:
-			hit[0] = _hit(12.0, p, false, false) or true, 0.0, 1.0, 30.0 / 26.0)
+			hit[0] = _hit(12.0, p, false, false) or true
+			SFX.tocar(self, &"corte", p), 0.0, 1.0, 30.0 / 26.0)
 	tw.tween_callback(s.queue_free)
 
 
@@ -930,6 +969,7 @@ func _atk_summon_ai(id: int) -> void:
 	_pose("cast_up", 0.3)
 	_code(["ia = IA.instanciar(modo='combate')", "ia.objetivo = jugador"], Color(0.4, 0.9, 1.0))
 	said.emit("Mis asistentes de investigación te harán compañía.", 2.5)
+	SFX.en(self, &"carga", 0.0, 0.9)
 	await _w(0.7)
 	if _x(id): return
 	var n := 2 - _ais.size()
@@ -950,6 +990,7 @@ func _atk_summon_ai(id: int) -> void:
 		e._aggro()
 		_ais.append(e)
 		LFX.puff(fx_parent, p + Vector3(0, 1.2, 0), Color(0.6, 2.0, 2.6, 1), 30, 0.2, 3.0, 0.0)
+		SFX.tocar(self, &"chispa", p + Vector3(0, 1.2, 0))
 	await _w(0.6)
 	_end(id, 0.5)
 
@@ -978,6 +1019,7 @@ func _atk_teleport(id: int) -> void:
 	if _x(id): return
 	_lunge = -global_basis.z * 8.0
 	_pose("slash_b", 0.07)
+	SFX.en(sword_hand, &"zarpazo")
 	await _w(0.06)
 	if _x(id): return
 	_melee(3.2, 0.0, 16.0)
@@ -993,6 +1035,7 @@ func _atk_pull(id: int) -> void:
 	_pose("pull", 0.25)
 	_code(["espacio.doblar(jugador -> aqui)"], Color(0.8, 0.4, 1.0))
 	said.emit("Ven aquí.", 1.5)
+	SFX.en(self, &"pulso", 0.0, 0.7)
 	var ring := FX.ground_ring(fx_parent, global_position, 9.0, Color(0.7, 0.35, 1.0), 2.5)
 	var m: ShaderMaterial = ring.material_override
 	await _w(0.4)
@@ -1018,6 +1061,7 @@ func _atk_pull(id: int) -> void:
 	if _x(id): return
 	_pose("slash_a", 0.07)
 	_lunge = -global_basis.z * 6.0
+	SFX.en(sword_hand, &"corte")
 	await _w(0.05)
 	_melee(3.4, 0.0, 20.0)
 	_trail_fx()
@@ -1027,6 +1071,7 @@ func _atk_pull(id: int) -> void:
 
 func _blink_out() -> void:
 	LFX.puff(fx_parent, global_position + Vector3(0, 1.1, 0), Color(2.0, 0.6, 2.6, 1), 30, 0.25, 3.0, 0.0)
+	SFX.tocar(self, &"pulso", global_position + Vector3(0, 1.1, 0), -2.0, 1.4)
 	model.visible = false
 	_kinematic = true
 
@@ -1035,6 +1080,7 @@ func _blink_in() -> void:
 	model.visible = true
 	_kinematic = false
 	LFX.puff(fx_parent, global_position + Vector3(0, 1.1, 0), Color(2.0, 0.6, 2.6, 1), 30, 0.25, 3.0, 0.0)
+	SFX.tocar(self, &"chispa", global_position + Vector3(0, 1.1, 0))
 
 
 # =====================================================================
@@ -1050,6 +1096,8 @@ func _die() -> void:
 	_set_gun(false)
 	clear_minions()
 	_pose("kneel", 0.8)
+	SFX.tocar(self, &"rugido", global_position + Vector3(0, 1.5, 0), -3.0, 0.7)
+	SFX.tocar(self, &"muerte", global_position + Vector3(0, 1.0, 0))
 	said.emit("Tú… sí eras digno. La tesis… es tuya.", 4.0)
 	defeated.emit()
 	_blade_light.visible = false
@@ -1059,6 +1107,7 @@ func _die() -> void:
 	var tw2 := create_tween()
 	tw2.tween_property(model, "rotation_degrees:x", 80.0, 1.2).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	tw2.parallel().tween_property(model, "position:y", 0.3, 1.2)
+	SFX.tocar(self, &"pisoton", global_position, 0.0, 0.8)
 
 
 # =====================================================================
@@ -1114,6 +1163,7 @@ func _melee(reach: float, dot_min: float, dmg: float) -> void:
 		var impact := target.global_position + Vector3(0, 1.1, 0)
 		_hit(dmg * (1.25 if phase == 2 else 1.0), global_position, false, false)
 		FX.burst(fx_parent, impact, true, 12, 0.5)
+		SFX.tocar(self, &"golpe", impact)
 		_shake(0.2)
 
 

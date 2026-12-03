@@ -5,6 +5,7 @@ extends Node3D
 ## Rodar (invulnerabilidad) lo esquiva; choca con el escenario.
 
 const IMPACTO := preload("res://mundo/impacto.gd")
+const SFX := preload("res://mundo/sfx.gd")
 
 const LFX := preload("res://boss_bibliotecario/library_fx.gd")
 
@@ -114,6 +115,8 @@ func _physics_process(delta: float) -> void:
 func _finish() -> void:
 	_done = true
 	var parent := get_parent()
+	if parent and _age <= life:
+		SFX.tocar(self, &"chispa" if kind == "laser" else &"chapoteo", global_position)
 	if parent:
 		if kind == "laser":
 			LFX.puff(parent, global_position, Color(color.r * 2.5, color.g * 2.5, color.b * 2.5, 1), 12, 0.12, 3.0, 0.0)

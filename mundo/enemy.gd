@@ -24,6 +24,7 @@ extends CharacterBody3D
 signal died(enemy: Node)
 
 const IMPACTO := preload("res://mundo/impacto.gd")
+const SFX := preload("res://mundo/sfx.gd")
 
 const MODELS := preload("enemy_models.gd")
 
@@ -583,6 +584,8 @@ func take_damage(amount: float, from_pos: Variant = null) -> void:
 	_flash_t = 0.12
 	_bar_t = 5.0
 	var center := global_position + Vector3(0, float(_cfg["height"]) * 0.6, 0)
+	if amount >= 5.0 and hp > 0.0:
+		SFX.tocar(self, &"golpe", center, -6.0)
 	if fx_parent:
 		if _cfg.get("mutant", false):
 			LFX.puff(fx_parent, center, Color(0.5, 1.2, 0.2, 0.9), 14, 0.18, 3.0, -7.0)
@@ -616,6 +619,11 @@ func _die() -> void:
 		(m as StandardMaterial3D).emission_energy_multiplier = 0.0
 		(m as StandardMaterial3D).albedo_color = Color(0.1, 0.1, 0.1)
 	var root: Node3D = _model["root"]
+	SFX.tocar(self, &"muerte", global_position + Vector3(0, float(_cfg["height"]) * 0.5, 0))
+	if type in ["mutante_grande", "mutante_med"]:
+		SFX.tocar(self, &"rugido", global_position, -4.0 if type == "mutante_grande" else -9.0, 0.8 if type == "mutante_grande" else 1.2)
+	elif type == "mecha":
+		SFX.tocar(self, &"explosion", global_position + Vector3(0, 1.2, 0))
 	var tw := create_tween()
 	if _model["kind"] == "glb":
 		_anim.speed_scale = 1.0
@@ -774,6 +782,8 @@ func _aggro() -> void:
 	# Las bestias suelen rugir al descubrir al jugador
 	if was_calm and _cfg.get("mutant", false) and _model.get("kind", "") == "glb" and _rng.randf() < 0.5:
 		_start_attack(ROAR)
+	elif was_calm:
+		SFX.en(self, &"grunido" if _cfg.get("mutant", false) else &"aviso", -4.0)
 
 
 func _start_stagger(dur: float, stumble: bool) -> void:
@@ -787,6 +797,10 @@ func _start_stagger(dur: float, stumble: bool) -> void:
 
 ## Rugido: despierta a los mutantes cercanos (no hace daño).
 func _roar() -> void:
+	if type == "mutante_grande":
+		SFX.tocar(self, &"rugido", _hand_pos("head"))
+	else:
+		SFX.tocar(self, &"grunido", _hand_pos("head"), 2.0, 0.85)
 	if fx_parent:
 		var h := _hand_pos("head")
 		LFX.puff(fx_parent, h + (-global_basis.z) * 0.4, Color(0.5, 0.9, 0.3, 0.5), 18, 0.35, 2.5, -1.0)
@@ -804,6 +818,7 @@ func _roar() -> void:
 func _crash() -> void:
 	velocity.x = 0.0
 	velocity.z = 0.0
+	SFX.tocar(self, &"pisoton", global_position + (-global_basis.z) * float(_cfg["radius"]) + Vector3(0, 1.2, 0))
 	if fx_parent:
 		var p := global_position + (-global_basis.z) * float(_cfg["radius"]) + Vector3(0, 1.2, 0)
 		LFX.puff(fx_parent, p, Color(0.5, 0.47, 0.42, 0.8), 30, 0.5, 4.0, 2.0)
@@ -908,6 +923,8 @@ func _start_attack(a: Dictionary) -> void:
 	match a.get("kind", "melee"):
 		"compile":
 			_compile_weapon(a)
+		"charge":
+			SFX.en(self, &"rugido" if type == "mutante_grande" else &"grunido", -6.0, 1.1)
 		"spell", "lash":
 			if _cfg.get("android", false):
 				var lines: Array = SPELL_CODE.get(a.get("spell", "lash"), ["cables.azotar(objetivo)"])
@@ -951,6 +968,7 @@ func _process_attack(delta: float) -> void:
 					velocity.x = fwd.x * lunge
 					velocity.z = fwd.z * lunge
 					_hit_idx += 1
+					SFX.tocar(self, &"corte" if type in ["robot_hacha", "robot_espada", "androide_espadas"] else &"zarpazo", _hand_pos("hand_r"))
 					_melee_check(a, fwd)
 				elif _atk_t < hit_t - gap + 0.15:
 					var lunge2: float = a.get("lunge", 0.0)
@@ -1052,6 +1070,11 @@ func _aoe(a: Dictionary) -> void:
 				var ang := TAU * i / 6.0 + _rng.randf() * 0.5
 				_arc(global_position + Vector3(0, 1.3, 0), global_position + Vector3(cos(ang) * r, 0.2, sin(ang) * r), 0.1)
 	center.y = global_position.y
+	if _cfg.get("android", false):
+		SFX.tocar(self, &"pulso", center + Vector3(0, 1.0, 0))
+		SFX.tocar(self, &"chispa", center + Vector3(0, 1.0, 0))
+	else:
+		SFX.tocar(self, &"pisoton", center, 2.0 if type == "mecha" else 0.0)
 	if fx_parent:
 		FX.shockwave(fx_parent, center + Vector3(0, 0.1, 0), r, col, 0.5)
 		LFX.puff(fx_parent, center + Vector3(0, 0.3, 0), Color(0.45, 0.42, 0.38, 0.8), 30, 0.6, 5.0, 2.0)
@@ -1068,6 +1091,8 @@ func _damage_target(a: Dictionary) -> void:
 	var victima := target
 	var landed := IMPACTO.aplicar(victima, float(a["dmg"]), global_position)
 	_landed = _landed or landed
+	if landed and is_instance_valid(victima):
+		SFX.tocar(self, &"golpe", victima.global_position + Vector3(0, 1.0, 0))
 	if not landed or not IMPACTO.vivo(victima):
 		return
 	var bu: float = a.get("buildup", 0.0)
@@ -1102,6 +1127,7 @@ func _shoot(a: Dictionary) -> void:
 	b.life = 2.5
 	(fx_parent if fx_parent else get_parent()).add_child(b)
 	b.global_position = from
+	SFX.tocar(self, &"disparo", from, 3.0 if type == "mecha" else 0.0, 0.8 if type == "mecha" else 1.0)
 	if fx_parent:
 		LFX.puff(fx_parent, from, Color(2.5, 0.8, 0.4, 1), 6, 0.12, 2.0, 0.0)
 
@@ -1126,6 +1152,7 @@ func _spit(a: Dictionary) -> void:
 	b.life = 3.0
 	(fx_parent if fx_parent else get_parent()).add_child(b)
 	b.global_position = from
+	SFX.tocar(self, &"veneno", from)
 
 
 # ======================================================================
@@ -1160,6 +1187,7 @@ func _hand_pos(bone: String) -> Vector3:
 
 ## "Compilar": una espada grande de luz se arma en su mano mientras levanta el brazo.
 func _compile_weapon(a: Dictionary) -> void:
+	SFX.tocar(self, &"carga", _hand_pos("hand_r"))
 	_code_burst(_hand_pos("hand_r") + Vector3(0, 0.5, 0), SPELL_CODE["compile"], Color(0.45, 1.0, 0.6))
 	if _skel == null or not ResourceLoader.exists(GLB_WEAPONS["espada"]):
 		return
@@ -1191,6 +1219,8 @@ func _lash(a: Dictionary) -> void:
 	var base := global_position + Vector3(0, 1.0, 0)
 	var end := base + dir * reach
 	var from := _hand_pos("hand_l")
+	SFX.tocar(self, &"latigo", from)
+	SFX.tocar(self, &"chispa", end)
 	for i in 2:
 		_arc(from, end + Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf_range(-0.3, 0.2), _rng.randf_range(-0.3, 0.3)), 0.09 - i * 0.04)
 	if fx_parent:
@@ -1237,6 +1267,7 @@ func _cast_spell(a: Dictionary) -> void:
 		lead = (target.velocity as Vector3) * Vector3(0.5, 0, 0.5)
 	var dmg: float = a["dmg"]
 	var el: float = a.get("electric", 0.0)
+	SFX.tocar(self, &"carga", _hand_pos("hand_l"))
 	match a.get("spell", "rayos"):
 		"rayos":
 			var spots: Array = [tp + lead * 0.6]
@@ -1254,6 +1285,7 @@ func _cast_spell(a: Dictionary) -> void:
 static func _strike(parent: Node, pos: Vector3, radius: float, delay: float, dmg: float, electric: float, tgt: Node3D, kind: String) -> void:
 	var col := {"rayo": Color(0.5, 0.8, 1.0), "sello": Color(0.75, 0.35, 1.0), "arma": Color(0.45, 1.0, 0.6)}[kind] as Color
 	var ring := FX.ground_ring(parent, pos, radius, col, 2.2)
+	SFX.tocar(parent, &"aviso", pos)
 	var m: ShaderMaterial = ring.material_override
 	var tw := ring.create_tween()
 	tw.tween_method(func(v: float): m.set_shader_parameter("progress", v), 0.0, 1.0, delay)
@@ -1285,9 +1317,11 @@ static func _strike_hit(parent: Node, pos: Vector3, radius: float, dmg: float, e
 	rng.randomize()
 	match kind:
 		"rayo":
+			SFX.tocar(parent, &"rayo", pos)
 			FX.spawn_bolt(parent, pos + Vector3(rng.randf_range(-1, 1), 11.0, rng.randf_range(-1, 1)), pos, rng, 0.22)
 			FX.scorch(parent, pos, radius * 0.8, true)
 		"sello":
+			SFX.tocar(parent, &"pulso", pos)
 			var mi := MeshInstance3D.new()
 			var cm := CylinderMesh.new()
 			cm.top_radius = radius * 0.5
@@ -1305,6 +1339,8 @@ static func _strike_hit(parent: Node, pos: Vector3, radius: float, dmg: float, e
 			tw.tween_callback(mi.queue_free)
 			LFX.puff(parent, pos + Vector3(0, 0.5, 0), Color(1.8, 0.8, 3.0, 1), 24, 0.22, 5.0, 0.0)
 		_:
+			SFX.tocar(parent, &"corte", pos)
+			SFX.tocar(parent, &"pisoton", pos, -4.0)
 			FX.burst(parent, pos, false, 20, 0.8)
 			LFX.puff(parent, pos + Vector3(0, 0.4, 0), Color(0.6, 2.0, 1.0, 1), 16, 0.18, 4.0, 0.0)
 	if tgt == null or not is_instance_valid(tgt) or ("is_dead" in tgt and tgt.is_dead):
