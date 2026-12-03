@@ -195,11 +195,12 @@ func equipar(tipo: String, id: String, player: Node = null) -> void:
 
 
 ## Nueva partida: el guardado anterior se reemplaza la primera vez que descanses.
-func nueva(clase: String) -> void:
+func nueva(clase: String, facil: bool = false) -> void:
 	pendiente = false
 	tiempo = 0.0
 	reiniciar_inventario(clase)
 	CLASSES.selected = clase
+	CLASSES.modo_facil = facil
 	get_tree().paused = false
 	CARGA.ir(get_tree(), MAIN, "nueva")
 
@@ -209,6 +210,7 @@ func continuar() -> bool:
 	_datos = leer()
 	if _datos.is_empty():
 		return false
+	CLASSES.modo_facil = _datos.get("modo_facil", false) == true
 	CLASSES.selected = String(_datos.get("clase", CLASSES.DEFAULT))
 	tiempo = float(_datos.get("tiempo", 0.0))
 	pendiente = true
@@ -241,6 +243,7 @@ func guardar(vida: Node) -> void:
 	var kit = player.get("kit")
 	var d := {
 		"version": 1,
+		"modo_facil": CLASSES.modo_facil,
 		"clase": String(player.get("class_id")),
 		"hoguera": String(cp.title) if cp and is_instance_valid(cp) else "",
 		"hogueras": hogueras,

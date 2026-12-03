@@ -8,6 +8,7 @@ const DEFAULT := "cyber"
 
 ## Clase elegida (se conserva al reiniciar la escena).
 static var selected: String = ""
+static var modo_facil := false
 
 ## Estadísticas y controles de cada clase.
 ##   hp, walk/run: velocidad, roll_*: rodada, dmg_taken: daño recibido (armadura),
@@ -70,4 +71,14 @@ static func current() -> String:
 
 
 static func data(id: String = "") -> Dictionary:
-	return CLASSES.get(id if id != "" else current(), CLASSES[DEFAULT])
+	return atributos(id, modo_facil)
+
+
+static func atributos(id: String, facil: bool) -> Dictionary:
+	var base: Dictionary = CLASSES.get(id if id != "" else current(), CLASSES[DEFAULT])
+	if not facil:
+		return base
+	var ajustados := base.duplicate()
+	ajustados["hp"] *= 2.0
+	ajustados["roll_cost"] *= 0.5
+	return ajustados

@@ -38,6 +38,7 @@ const ARMAS := {
 		["escudo", "fore_l", Vector3(0, 1, 0), Vector3(0, 1, 0), Vector3(-0.13, 0, 0), Vector3(0, 0, -1), Vector3(-1, 0, 0)]],
 }
 
+var _dificultad := OptionButton.new()
 var current_selected_class := ""
 var _botones := {}
 var _vp: SubViewport
@@ -303,11 +304,26 @@ func _armar_interfaz() -> void:
 	volver.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	volver.pressed.connect(_on_back_to_menu_pressed)
 	h.add_child(volver)
-	var hint := E.etiqueta("Arrastra el personaje para girarlo  ·  ↑ ↓ cambiar clase", 13, E.TEXTO_TENUE)
+	var opciones := VBoxContainer.new()
+	opciones.alignment = BoxContainer.ALIGNMENT_CENTER
+	opciones.size_flags_horizontal = Control.SIZE_SHRINK_CENTER | Control.SIZE_EXPAND
+	h.add_child(opciones)
+	var fila := HBoxContainer.new()
+	fila.alignment = BoxContainer.ALIGNMENT_CENTER
+	opciones.add_child(fila)
+	fila.add_child(E.etiqueta("Dificultad", 18, E.TEXTO))
+	_dificultad.add_item("Normal")
+	_dificultad.add_item("Fácil")
+	fila.add_child(_dificultad)
+	var hint := E.etiqueta("Experiencia original", 14, E.TEXTO_TENUE)
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	h.add_child(hint)
+	opciones.add_child(hint)
+	_dificultad.item_selected.connect(func(indice: int):
+		hint.text = "Doble vida y curación · Rodar cuesta la mitad" if indice == 1 else "Experiencia original"
+		_actualizar_ficha(current_selected_class)
+	)
 	var ok := E.boton("Comenzar", 22, 280, 52)
 	ok.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ok.add_theme_color_override("font_color", E.ORO)
@@ -337,20 +353,25 @@ func _seleccionar(cls: String) -> void:
 	_giro_usuario = 0.0
 	for c in _botones.keys():
 		(_botones[c] as Button).set_pressed_no_signal(c == cls)
-	var d: Dictionary = CLASSES.CLASSES[cls]
+	_actualizar_ficha(cls)
+	_poner_modelo(cls)
+
+
+func _actualizar_ficha(cls: String) -> void:
+	var facil := _dificultad.selected == 1
+	var d := CLASSES.atributos(cls, facil)
 	var info: Dictionary = INFO[cls]
 	_nombre.text = String(d["name"]).to_upper()
 	_rol.text = String(d["role"]).to_upper()
 	_desc.text = info["desc"]
 	for c in _stats.get_children():
 		c.queue_free()
-	_stat("Vida", float(d["hp"]), 150.0, str(int(d["hp"])))
+	_stat("Vida", float(d["hp"]), 300.0 if facil else 150.0, str(int(d["hp"])))
 	_stat("Defensa", 1.0 - float(d["dmg_taken"]) + 0.15, 0.45, "%d %%" % roundi((1.0 - float(d["dmg_taken"])) * 100))
 	_stat("Velocidad", float(d["run"]), 9.6, "%.1f" % float(d["run"]))
-	_stat("Rodar", 50.0 - float(d["roll_cost"]), 35.0, "%d est." % roundi(float(d["roll_cost"])))
+	_stat("Rodar", 50.0 - float(d["roll_cost"]), 45.0 if facil else 35.0, "%d est." % roundi(float(d["roll_cost"])))
 	_armas.text = "ARMAS   %s\nARMADURA   %s" % [info["armas"], String(d["armor"]).capitalize()]
 	_hab.text = "HABILIDAD   %s" % info["habilidad"]
-	_poner_modelo(cls)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -372,9 +393,10 @@ func _on_confirm_button_pressed() -> void:
 	var partida := get_node_or_null("/root/Partida")
 	var empezar := func():
 		if partida:
-			partida.nueva(current_selected_class)
+			partida.nueva(current_selected_class, _dificultad.selected == 1)
 		else:
 			CLASSES.selected = current_selected_class
+			CLASSES.modo_facil = _dificultad.selected == 1
 			get_tree().change_scene_to_file("res://Scenes/main.tscn")
 	if partida and partida.hay_partida():
 		E.confirmar(self, "¿Comenzar una partida nueva?\nTu partida guardada se reemplazará la primera vez que descanses en una hoguera.", empezar, "Comenzar", "Cancelar")

@@ -385,7 +385,7 @@ func _try_heal() -> void:
 		return
 	flasks -= 1
 	play_drink("taza")
-	hp = minf(max_hp, hp + 45.0)
+	hp = minf(max_hp, hp + (90.0 if CLASSES.modo_facil else 45.0))
 	health_changed.emit(hp, max_hp)
 
 

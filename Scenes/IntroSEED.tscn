@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="VideoStream" path="res://Scenes/SEED_Intro_Energy.ogv" id="1_video"]
+[ext_resource type="Script" path="res://Scenes/intro_seed.gd" id="2_script"]
+
+[node name="IntroSEED" type="ColorRect"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 1)
+script = ExtResource("2_script")
+
+[node name="Formato" type="AspectRatioContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+ratio = 1.7777778
+
+[node name="Video" type="VideoStreamPlayer" parent="Formato"]
+layout_mode = 2
+stream = ExtResource("1_video")
+autoplay = true
+expand = true
+
+[connection signal="finished" from="Formato/Video" to="." method="_abrir_menu"]
