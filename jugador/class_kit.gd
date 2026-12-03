@@ -10,6 +10,8 @@ extends Node3D
 ##   cyber     Caballero: espada y escudo (mantén clic der. para cubrirte).
 ##   data      Arquero: lanza (clic izq.) y arco con flechas infinitas (clic der.).
 
+signal sonido(tipo: String)
+
 const CLASSES := preload("player_classes.gd")
 const EQUIPO := preload("equipo.gd")
 const PROJ := preload("player_projectile.gd")
@@ -279,6 +281,7 @@ func damage_mult(from: Variant) -> float:
 		to.y = 0.0
 		var face: Vector3 = player.get("_face_dir")
 		if to.length() < 0.1 or face.dot(to.normalized()) > 0.2:
+			sonido.emit("escudo")
 			m *= 0.15
 			player.stamina = maxf(0.0, player.stamina - 18.0)
 			player.set("_st_delay", 0.8)
@@ -402,6 +405,7 @@ func _cast() -> void:
 	await get_tree().create_timer(0.35, false).timeout
 	if player.is_dead:
 		return
+	sonido.emit(s["id"])
 	var tip := _staff_tip()
 	LFX.puff(player.get_parent(), tip, Color(s["color"].r * 3.0, s["color"].g * 3.0, s["color"].b * 3.0, 1), 14, 0.15, 3.0, 0.0)
 	match s["id"]:
@@ -611,6 +615,7 @@ func _seismic() -> void:
 	if player.is_dead:
 		return
 	var c: Vector3 = player.global_position + player.get("_face_dir") * 1.2
+	sonido.emit("sismico")
 	FX.shockwave(player.get_parent(), c, 3.8, Color(1.0, 0.7, 0.3), 0.45)
 	FX.burst(player.get_parent(), c, false, 40, 1.4)
 	_area(c, 3.8, 70.0)
@@ -621,6 +626,7 @@ func _summon_stand() -> void:
 	if stand and is_instance_valid(stand):
 		stand.dismiss()
 	stand = STAND.new()
+	stand.sonido.connect(sonido.emit)
 	stand.kind = STANDS[stand_idx]
 	stand.player = player
 	player.get_parent().add_child.call_deferred(stand)
@@ -640,6 +646,7 @@ func _stand_special() -> void:
 func _shoot_arrow() -> void:
 	if _bow_cd > 0.0 or player.stamina < 5.0:
 		return
+	sonido.emit("arco")
 	_bow_cd = 0.42
 	player.stamina -= 5.0
 	player.set("_st_delay", 0.4)

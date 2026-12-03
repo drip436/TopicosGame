@@ -95,9 +95,12 @@ var _combo_window := 0.0
 var _drink_t := 0.0
 var _running := false
 var _rim := {}
+var _audio := preload("res://jugador/audio_personaje.gd").new()
+var _corte_pendiente := false
 
 
 func _ready() -> void:
+	add_child(_audio)
 	add_to_group("player")
 	hp = max_hp
 	stamina = max_stamina
@@ -119,6 +122,7 @@ func _ready() -> void:
 	_build_rig()
 	kit = KIT.new()
 	add_child(kit)
+	kit.sonido.connect(_audio.habilidad)
 	kit.setup(self, class_id)
 	if rig:
 		kit.attach_to_rig(rig)
@@ -346,6 +350,7 @@ func _try_roll() -> void:
 	_roll_dir = d if d != Vector3.ZERO else -_face_dir
 	_face_dir = _roll_dir
 	_roll_t = _cfg["roll_time"]
+	_audio.esquivar()
 	_iframes = _cfg["roll_iframes"]
 	_use_stamina(cost)
 
@@ -369,6 +374,7 @@ func _start_attack() -> void:
 	if atk.is_empty() or float(atk.get("dur", 0.0)) <= 0.0:
 		return
 	_atk = atk
+	_corte_pendiente = not atk.get("no_hit", false)
 	_attack_t = atk["dur"]
 	_attack_hit = atk.get("no_hit", false)
 	_use_stamina(atk.get("stamina", 12.0))
@@ -481,6 +487,7 @@ func _physics_process(delta: float) -> void:
 		_face_focus_target()
 
 	var vel := Vector3.ZERO
+	var caminando := false
 	if is_dead:
 		pass
 	elif _roll_t > 0.0:
@@ -511,6 +518,9 @@ func _physics_process(delta: float) -> void:
 			var dur: float = _atk.get("dur", 0.55)
 			var k := 1.0 - _attack_t / dur
 			var hit_k: float = _atk.get("hit_k", 0.35)
+			if _corte_pendiente and k >= hit_k - 0.08 / dur:
+				_audio.corte(_tipo_arma())
+				_corte_pendiente = false
 			if not _atk.get("no_hit", false):
 				kit.animate_attack(k)
 				if k < hit_k:
@@ -537,6 +547,7 @@ func _physics_process(delta: float) -> void:
 			stamina = maxf(0.0, stamina - 18.0 * delta)
 			_st_delay = 0.3
 		vel += d * speed
+		caminando = speed > 0.0 and d != Vector3.ZERO
 		if d != Vector3.ZERO and _attack_t <= 0.0:
 			if _locked and _focus_target:
 				var tb := _focus_target.global_position - global_position
@@ -553,6 +564,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y = -0.5
 	move_and_slide()
+	var avance := get_position_delta()
+	_audio.pasos(Vector2(avance.x, avance.z).length() if caminando and is_on_floor() else 0.0, _running)
 	_visual.rotation.y = atan2(-_face_dir.x, -_face_dir.z)
 	_combo_window -= delta
 	_drink_t -= delta
@@ -803,7 +816,12 @@ func revive(pos: Vector3, yaw: float = 0.0) -> void:
 	health_changed.emit(hp, max_hp)
 
 
+func _tipo_arma() -> String:
+	return "espada" if kit.weapon_id == "mandoble" else kit.weapon_kind
+
+
 func _deal_damage() -> void:
+	var contacto := false
 	for b in _targets():
 		if not b.has_method("take_damage"):
 			continue
@@ -814,6 +832,7 @@ func _deal_damage() -> void:
 		var reach := base_reach + (0.4 if b.is_in_group("boss") else float(b.get("hit_radius") if "hit_radius" in b else 0.5) - 0.7)
 		var arc: float = _atk.get("arc", 0.3)
 		if to.length() < reach and (to.length() < 1.0 or _face_dir.dot(to.normalized()) > arc):
+			contacto = true
 			b.take_damage(_atk.get("damage", attack_damage), global_position)
 			add_camera_shake(float(_atk.get("shake", 0.12)))
 			# Armas con efecto (quemadura, descarga, veneno): daño continuo al enemigo
@@ -822,6 +841,8 @@ func _deal_damage() -> void:
 		elif _atk.has("aoe") and to.length() < base_reach + float(_atk["aoe"]) * 0.5:
 			# Mazo: la onda del golpe alcanza un poco alrededor
 			b.take_damage(float(_atk.get("damage", attack_damage)) * 0.5, global_position)
+	if contacto:
+		_audio.contacto(_tipo_arma())
 
 
 ## Mallas del cuerpo vigentes (al cambiar de armadura el rig cambia de malla).

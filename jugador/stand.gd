@@ -5,6 +5,8 @@ extends Node3D
 ##   "gemini"   arquero: flechas guiadas; especial: ráfaga de 5 flechas.
 ##   "claude"   espadachín: se lanza y da dos tajos; especial: ráfaga de cortes.
 
+signal sonido(tipo: String)
+
 const LFX := preload("res://boss_bibliotecario/library_fx.gd")
 const FX := preload("res://boss_profesor/boss_fx.gd")
 const PROJ := preload("player_projectile.gd")
@@ -136,6 +138,7 @@ func _punch(target: Node3D, aim: Vector3) -> void:
 	_set_pose("punch_wind")
 	await _w(0.22)
 	_face(target.global_position if target else aim)
+	sonido.emit("golpe")
 	_set_pose("punch")
 	var hit_p := global_position + (-global_basis.z) * 1.6
 	_area(hit_p, 2.6, 42.0)
@@ -158,6 +161,7 @@ func _slam(target: Node3D, aim: Vector3) -> void:
 		p.y += sin(t * PI) * 3.0
 		global_position = p, 0.0, 1.0, 0.5)
 	await _w(0.5)
+	sonido.emit("sismico")
 	_set_pose("slam")
 	FX.shockwave(get_parent(), spot, 5.0, _info()["color"], 0.45)
 	FX.burst(get_parent(), spot, false, 50, 1.8)
@@ -190,6 +194,7 @@ func _shoot(target: Node3D, aim: Vector3, n: int) -> void:
 		p.turn_rate = 2.5
 		get_parent().add_child(p)
 		p.global_position = from
+		sonido.emit("arco")
 		_set_pose("aim_release")
 		await _w(0.09)
 		_set_pose("aim")
@@ -206,6 +211,7 @@ func _slash(target: Node3D, aim: Vector3) -> void:
 	await _w(0.14)
 	_face(target.global_position if target else aim)
 	for i in 2:
+		sonido.emit("tajo")
 		_set_pose("slash_a" if i == 0 else "slash_b")
 		var hp := global_position + (-global_basis.z) * 1.3
 		_area(hp, 2.2, 15.0)
@@ -226,6 +232,7 @@ func _barrage(target: Node3D, aim: Vector3) -> void:
 	for i in 9:
 		_set_pose("slash_a" if i % 2 == 0 else "slash_b")
 		if i % 3 == 0:
+			sonido.emit("tajo")
 			_afterimage()
 		var hp := global_position + (-global_basis.z) * 1.3
 		_area(hp, 2.3, 7.0)
